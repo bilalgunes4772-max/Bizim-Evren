@@ -1,0 +1,28 @@
+export async function mountWorld(container,state,change,context){
+const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
+if(!container.isConnected)return;
+const scene=new T.Scene();scene.background=new T.Color(0x8599b4);scene.fog=new T.Fog(0x8599b4,30,90);
+const camera=new T.PerspectiveCamera(42,1,.1,150), renderer=new T.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none';container.append(renderer.domElement);
+const sun=new T.DirectionalLight(0xffdfac,2.8);sun.position.set(-12,20,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;scene.add(sun,new T.HemisphereLight(0xc9d6ff,0x565a35,2));
+function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.86}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function box(w,h,d,c,x,y,z,p){return mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p)}
+function sphere(r,c,x,y,z,p){return mesh(new T.SphereGeometry(r,20,12),c,x,y,z,p)}
+const water=mesh(new T.PlaneGeometry(100,100),0x386c89,0,-1,0);water.rotation.x=-Math.PI/2;
+const island=mesh(new T.CylinderGeometry(13,11,1.5,80),0x768d57,0,-.75,0);const shore=mesh(new T.CylinderGeometry(13.6,13.1,.25,80),0xd8bc91,0,-.65,0);
+function tree(x,z,s=1){const p=new T.Group();p.position.set(x,0,z);p.scale.setScalar(s);scene.add(p);mesh(new T.CylinderGeometry(.16,.25,2.5,8),0x735341,0,1.2,0,p);sphere(1,0x486e4d,0,2.6,0,p);sphere(.8,0x648d53,.55,2.9,.3,p);sphere(.8,0x648d53,-.55,3.1,-.2,p)}
+for(let i=0;i<22;i++){let a=i*Math.PI*2/22;tree(Math.cos(a)*11,Math.sin(a)*11,.65+(i%4)*.14)}
+const cabin=new T.Group();cabin.position.set(-3,0,-3);scene.add(cabin);box(5,3,4,0xe3bc91,0,1.5,0,cabin);let roof=mesh(new T.CylinderGeometry(0,3.7,2,4),0x704950,0,3.8,0,cabin);roof.rotation.y=Math.PI/4;box(.9,1.9,.12,0x674b39,0,.95,2.05,cabin);for(let x of [-1.6,1.6])box(.9,1,.13,state.lights?0xffd585:0x263c4b,x,1.7,2.06,cabin);box(.45,1.7,.6,0x62514b,1.4,4,-.9,cabin);
+for(let i=0;i<7;i++)box(1.5,.06,.65,0xc4b7a0,-3,.03,0+i*.9);
+const pond=mesh(new T.CylinderGeometry(2.7,2.7,.08,48),0x487e91,5,.04,-2);for(let i=0;i<8;i++){let a=i*.8;sphere(.38,0xb0a99c,5+Math.cos(a)*2.65,.2,-2+Math.sin(a)*2.65)}
+for(let i=0;i<Math.min(12,state.decor.length);i++){let x=-8+(i%6)*2.9,z=7-Math.floor(i/6)*2;let d=state.decor[i];if(d==='🌳')tree(x,z,.7);else if(d==='⛲'){mesh(new T.CylinderGeometry(.8,.9,.35,20),0xc5c1af,x,.18,z);mesh(new T.CylinderGeometry(.15,.2,1.2,12),0xc5c1af,x,.8,z);sphere(.35,0x7bc5d5,x,1.5,z)}else if(d==='🪑'){box(1.3,.2,.6,0x92674a,x,.6,z);box(1.3,.7,.15,0x92674a,x,.95,z-.25);for(let dx of [-.45,.45])box(.13,.6,.4,0x56483b,x+dx,.3,z)}else {mesh(new T.CylinderGeometry(.3,.2,.5,10),0xa35e48,x,.25,z);for(let j=0;j<5;j++)sphere(.18,d==='🌷'?0xd97f94:0x588851,x+Math.cos(j*1.3)*.22,.55+j*.1,z+Math.sin(j*1.3)*.22)}}
+function avatar(color){let p=new T.Group();mesh(new T.CapsuleGeometry(.26,.48,5,12),color,0,.66,0,p);sphere(.24,0xe8c09e,0,1.23,0,p);sphere(.24,0x46383c,0,1.34,-.04,p);for(let x of [-.13,.13])box(.18,.38,.22,0x283144,x,.19,0,p);scene.add(p);return p}
+let me=avatar(0xd6a5a0),other=avatar(0x9ab9d7);me.position.set(0,0,4);other.visible=false;let goal=me.position.clone(),remote=new T.Vector3();let orbit=.6,zoom=26,drag=null,dirty=true,last=0;
+const floor=new T.Plane(new T.Vector3(0,1,0),0),ray=new T.Raycaster(),ptr=new T.Vector2();
+function size(){let w=container.clientWidth,h=container.clientHeight;renderer.setSize(Math.max(w,1),Math.max(h,1),false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();dirty=true}
+const observer=new ResizeObserver(size);observer.observe(container);size();
+const cvs=renderer.domElement;cvs.addEventListener('pointerdown',e=>{cvs.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,start:e.clientX}});cvs.addEventListener('pointermove',e=>{if(!drag)return;orbit+=(e.clientX-drag.x)*.008;drag.x=e.clientX;dirty=true});cvs.addEventListener('pointerup',e=>{if(!drag)return;let moved=Math.abs(e.clientX-drag.start)+Math.abs(e.clientY-drag.y);drag=null;if(moved>9)return;let r=cvs.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);let hit=new T.Vector3();if(ray.ray.intersectPlane(floor,hit)){if(hit.length()>10.8)hit.setLength(10.8);goal.copy(hit)}});
+cvs.addEventListener('pointercancel',()=>drag=null);cvs.addEventListener('wheel',e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.025,13,38);dirty=true},{passive:false});
+context.onPosition=p=>{other.visible=true;remote.set(p.x,0,p.z)};
+let alive=true;function frame(t){if(!container.isConnected){alive=false;observer.disconnect();renderer.dispose();scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});context.onPosition=null;return}let dist=me.position.distanceTo(goal);if(dist>.04){let d=goal.clone().sub(me.position);me.rotation.y=Math.atan2(d.x,d.z);me.position.add(d.normalize().multiplyScalar(Math.min(.085,dist)))}if(other.visible)other.position.lerp(remote,.13);if(t-last>180){context.send({x:me.position.x,z:me.position.z});last=t}camera.position.set(Math.sin(orbit)*zoom,zoom*.79,Math.cos(orbit)*zoom);camera.lookAt(0,0,0);renderer.render(scene,camera);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+}
