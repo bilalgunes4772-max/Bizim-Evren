@@ -19,8 +19,8 @@ jobs:
           set -euo pipefail
           base=https://bizim-evren.carsi-dogu-anadolu.workers.dev
           curl --fail --silent --show-error --max-time 15 "$base/?v=${GITHUB_SHA}" -o /tmp/evren.html
-          grep -Fq "residence3d.js?v=1" /tmp/evren.html
-          grep -Fq "puzzle-pro.js?v=1" /tmp/evren.html
+          if ! grep -Fq "residence3d.js?v=1" /tmp/evren.html; then echo "Published HTML does not reference the new room"; grep -oE "(experience|studio|residence3d|puzzle-pro)\.js\?v=[0-9]+" /tmp/evren.html | sort -u || true; exit 1; fi
+          grep -Fq "puzzle-pro.js?v=1" /tmp/evren.html || { echo "Published HTML does not reference the new puzzle"; exit 1; }
           grep -Fq "experience.css?v=1" /tmp/evren.html
           curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=2" -o /tmp/evren.js
           grep -Fq "export async function mountExperience" /tmp/evren.js
