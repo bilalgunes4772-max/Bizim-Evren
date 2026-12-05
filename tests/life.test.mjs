@@ -1,0 +1,12 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../public/life.js',import.meta.url),'utf8');
+const {initialLife,transition,level}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const t=Date.parse('2026-12-05T09:00:00Z');const step=(s,a,who='Bilal',now=t)=>transition(s,a,who,now).state;
+test('both partner check-in bonus',()=>{let s=step(initialLife(t),{type:'checkin'});assert.throws(()=>step(s,{type:'checkin'}));s=step(s,{type:'checkin'},'Elif');assert.equal(s.coins,140);assert.equal(s.xp,50)});
+test('discovery reward only once',()=>{let s=step(initialLife(t),{type:'visit',place:'garden'});assert.equal(step(s,{type:'visit',place:'garden'},'Elif').coins,s.coins)});
+test('garden uses real-time maturity',()=>{let s=step(initialLife(t),{type:'plant',seed:'lavender',id:'p'});s=step(s,{type:'water',id:'p'},'Elif');assert.throws(()=>step(s,{type:'harvest',id:'p'}));s=step(s,{type:'harvest',id:'p'},'Bilal',t+10800000);assert.equal(s.harvests,1);assert.equal(s.plants.length,0)});
+test('cat care shared cooldown and name',()=>{let s=step(initialLife(t),{type:'feed'});assert.throws(()=>step(s,{type:'feed'},'Elif'));s=step(s,{type:'play'},'Elif');assert.throws(()=>step(s,{type:'play'}));s=step(s,{type:'rename',name:'Pamuk'});assert.equal(s.pet.name,'Pamuk')});
+test('furniture level, funds and duplicate protection',()=>{let s=initialLife(t);assert.throws(()=>step(s,{type:'buy',item:'library'}));s=step(s,{type:'buy',item:'bench'});assert.equal(s.coins,45);assert.throws(()=>step(s,{type:'buy',item:'bench'}))});
+test('fish limit resets daily',()=>{let s=initialLife(t);for(let i=0;i<3;i++)s=step(s,{type:'fish'});assert.throws(()=>step(s,{type:'fish'}));s=step(s,{type:'fish'},'Bilal',t+86400000);assert.equal(s.fish,4)});
+test('quest reward cannot be collected twice',()=>{let s=step(initialLife(t),{type:'quest',quest:'note'});assert.throws(()=>step(s,{type:'quest',quest:'note'}));assert.equal(s.coins,110)});
+test('original shared state remains immutable',()=>{let s=initialLife(t);step(s,{type:'plant',seed:'lavender',id:'p'});assert.equal(s.coins,90);assert.deepEqual(s.plants,[])});
