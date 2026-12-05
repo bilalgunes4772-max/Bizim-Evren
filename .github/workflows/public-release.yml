@@ -19,10 +19,15 @@ jobs:
           set -euo pipefail
           base=https://bizim-evren.carsi-dogu-anadolu.workers.dev
           curl --fail --silent --show-error --max-time 15 "$base/?v=${GITHUB_SHA}" -o /tmp/evren.html
-          grep -Fq "experience.js?v=2" /tmp/evren.html
+          grep -Fq "residence3d.js?v=1" /tmp/evren.html
+          grep -Fq "puzzle-pro.js?v=1" /tmp/evren.html
           grep -Fq "experience.css?v=1" /tmp/evren.html
           curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=2" -o /tmp/evren.js
           grep -Fq "export async function mountExperience" /tmp/evren.js
           curl --fail --silent --show-error --max-time 15 "$base/experience.css?v=1" -o /tmp/evren.css
           grep -Fq ".expSyncRing" /tmp/evren.css
-          echo "Published experience HTML, JS and CSS confirmed."
+          curl --fail --silent --show-error --max-time 15 "$base/residence3d.js?v=1" -o /tmp/evren-room.js
+          grep -Fq "export function buildRoom" /tmp/evren-room.js
+          curl --fail --silent --show-error --max-time 15 "$base/puzzle-pro.js?v=1" -o /tmp/evren-puzzle.js
+          grep -Fq "export function piecePath" /tmp/evren-puzzle.js
+          echo "Published residence and puzzle assets confirmed."
