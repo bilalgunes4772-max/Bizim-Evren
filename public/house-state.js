@@ -8,7 +8,7 @@ const roomFor=a=>actions[a]?.[1];
 export function initialHouse(){return {people:{Bilal:{room:'living',action:'stand',outfit:'white'},Elif:{room:'living',action:'stand',outfit:'blue'}},decor:Object.fromEntries(Object.keys(decorOptions).map(k=>[k,0])),meal:{recipe:'Makarna',phase:'empty',cooks:[],eaten:[],started:0},invite:null,film:null,events:[]}}
 export function transitionHouse(input,a,member,now=Date.now()){
  if(!names.includes(member))throw Error('Üye doğrulanamadı.');
- const s=JSON.parse(JSON.stringify(input)),me=s.people[member],other=names.find(n=>n!==member);let message='';
+ const s=JSON.parse(JSON.stringify(input));s.decor={...initialHouse().decor,...s.decor};const me=s.people[member],other=names.find(n=>n!==member);let message='';
  const move=(who,room,action='stand')=>Object.assign(s.people[who],{room,action,at:now});
  function doAction(who,action){if(!actions[action])throw Error('Geçersiz hareket.');let p=s.people[who];move(who,roomFor(action)||p.room,action)}
  switch(a.type){
@@ -22,6 +22,8 @@ export function transitionHouse(input,a,member,now=Date.now()){
  case 'serve':if(s.meal.phase!=='ready')throw Error('Önce yemek hazırlayın.');s.meal.phase='served';doAction(member,'serve');message='Masaya servis etti';break;
  case 'eat':if(s.meal.phase!=='served'||s.meal.eaten.includes(member))throw Error('Servis edilmiş yeni yemek yok.');doAction(member,'eat');s.meal.eaten.push(member);if(s.meal.eaten.length===2)s.meal.phase='empty';message='Yemek yiyor';break;
  case 'film':if(!['Yağmurlu şehir','Yıldızların altında','Deniz manzarası'].includes(a.film))throw Error('Geçersiz sahne.');s.film={title:a.film,started:now};doAction(member,'movie');message='TV sahnesi açıldı';break;
+ case 'video':{let u;try{u=new URL(a.url)}catch{throw Error('Geçerli video bağlantısı gir.')}if(u.protocol!=='https:'||!(/\.(mp4|webm)$/i.test(u.pathname))||u.username||u.password)throw Error('HTTPS ile biten doğrudan MP4 veya WebM bağlantısı gerekli.');s.film={title:'Ortak video',url:u.href,started:now,offset:0,playing:false};doAction(member,'movie');message='Ortak video seçildi';break}
+ case 'videoToggle':if(!s.film?.url)throw Error('Önce video seç.');if(s.film.playing){s.film.offset+=(now-s.film.started)/1000;s.film.playing=false}else{s.film.started=now;s.film.playing=true}message=s.film.playing?'Video oynatılıyor':'Video duraklatıldı';break;
  case 'filmOff':s.film=null;for(let n of names)if(s.people[n].action==='movie')doAction(n,'sit');message='TV kapandı';break;
  case 'invite':if(!['sit','cook','movie','table','lie','sleep','coffee'].includes(a.action))throw Error('Geçersiz davet.');if(s.invite&&now-s.invite.at<120000)throw Error('Bekleyen bir davet var.');s.invite={from:member,to:other,action:a.action,at:now};message=other+' davet edildi';break;
  case 'accept':{let i=s.invite;if(!i||i.to!==member||now-i.at>120000)throw Error('Davet geçerli değil.');if(i.action==='cook'){if(s.meal.phase==='ready'||s.meal.phase==='served')throw Error('Önce mevcut yemeği tamamlayın.');if(s.meal.phase==='empty'){s.meal.started=now;s.meal.cooks=[];s.meal.eaten=[]}s.meal.phase='cooking';s.meal.cooks=[...names]}if(i.action==='movie'&&!s.film)s.film={title:'Yağmurlu şehir',started:now};for(let n of names)doAction(n,i.action);s.invite=null;message='Birlikte: '+actions[i.action][0];break}
