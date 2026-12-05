@@ -1,0 +1,28 @@
+name: Public release verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - '.github/workflows/public-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check published HTML and new assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://bizim-evren.carsi-dogu-anadolu.workers.dev
+          curl --fail --silent --show-error --max-time 15 "$base/?v=${GITHUB_SHA}" -o /tmp/evren.html
+          grep -Fq "experience.js?v=2" /tmp/evren.html
+          grep -Fq "experience.css?v=1" /tmp/evren.html
+          curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=2" -o /tmp/evren.js
+          grep -Fq "export async function mountExperience" /tmp/evren.js
+          curl --fail --silent --show-error --max-time 15 "$base/experience.css?v=1" -o /tmp/evren.css
+          grep -Fq ".expSyncRing" /tmp/evren.css
+          echo "Published experience HTML, JS and CSS confirmed."
