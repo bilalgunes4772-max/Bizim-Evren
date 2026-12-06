@@ -1,5 +1,6 @@
 
 import {names} from './house-state.js';
+import {createRiggedActor} from './rigged-avatar.js?v=1';
 export async function createHouseScene(host,select){
  const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');if(!host.isConnected)throw Error('Ev kapatıldı.');
  const scene=new T.Scene();scene.background=new T.Color(0x23272c);const camera=new T.OrthographicCamera(-10,10,10,-10,.1,100),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;host.append(renderer.domElement);const cvs=renderer.domElement;cvs.style.cssText='display:block;width:100%;height:100%;touch-action:none';let disposed=false,raf,last=0,zoom=1,orbit=.67,focus='all',state=null;
@@ -95,7 +96,9 @@ export async function createHouseScene(host,select){
  let lastOutfit='';let footShadow=contact(0,0,.85,.65,g);
  return {g,body,torso,hips,head,arms,forearms,legs,skirt,eyes,lids,hairLocks,outfit,footShadow,goal:new T.Vector3(),lastKey:'',walking:false,pose:{sit:0,lie:0,walk:0},phase:0,speed:0,route:[]}
  }
- const avatars={Bilal:avatar('Bilal'),Elif:avatar('Elif')};const tags={};for(let n of names){let tag=document.createElement('span');tag.className='houseAvatarTag';tag.textContent=n;host.append(tag);tags[n]=tag}const projected=new T.Vector3();
+ const avatars={Bilal:avatar('Bilal'),Elif:avatar('Elif')};const revisions={Bilal:0,Elif:0};
+ async function loadAvatar(n,buffer){if(!avatars[n])throw Error('Geçersiz karakter');const a=avatars[n],rev=++revisions[n];if(!buffer){a.custom?.dispose();a.custom=null;a.body.visible=true;return}let custom=await createRiggedActor(T,buffer,n==='Elif'?1.75:1.85);if(disposed||rev!==revisions[n]){custom.dispose();return}a.custom?.dispose();a.custom=custom;a.g.add(custom.object);a.body.visible=false}
+const tags={};for(let n of names){let tag=document.createElement('span');tag.className='houseAvatarTag';tag.textContent=n;host.append(tag);tags[n]=tag}const projected=new T.Vector3();
  const locations={
  living:{stand:[-3.5,3.3,0],sit:[-5.0,3.1,Math.PI/2],movie:[-5.0,3.1,Math.PI/2]},
  kitchen:{stand:[-3.7,-1.2,Math.PI],cook:[-4.7,-3.9,Math.PI],coffee:[-3.3,-3.9,Math.PI]},
@@ -126,7 +129,7 @@ export async function createHouseScene(host,select){
  const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),angle=(a,b,k,dt)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-k*dt));
  let smoothOrbit=orbit;let shadowAt=0;
  function frame(t){if(disposed||!host.isConnected){dispose();return}let dt=last?Math.min(.06,(t-last)/1000):.016;last=t;
- if(portraitName){let a=avatars[portraitName];a.head.getWorldPosition(desired);desired.y-=.11;orbit=a.g.rotation.y+.17}look.lerp(desired,1-Math.exp(-dt*4));smoothOrbit=angle(smoothOrbit,orbit,8,dt);span=damp(span,desiredSpan,5,dt);let aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();viewHeight=damp(viewHeight,portraitName?look.y+.10:focus==='all'?18:13.5,4.2,dt);viewDistance=damp(viewDistance,portraitName?3.4:19,4.2,dt);camera.position.set(look.x+Math.sin(smoothOrbit)*viewDistance,viewHeight,look.z+Math.cos(smoothOrbit)*viewDistance);camera.lookAt(look);
+ if(portraitName){let a=avatars[portraitName];if(a.custom){desired.copy(a.g.position);desired.y+=1.55+(a.custom.object.position.y||0)}else{a.head.getWorldPosition(desired);desired.y-=.11;}orbit=a.g.rotation.y+.17}look.lerp(desired,1-Math.exp(-dt*4));smoothOrbit=angle(smoothOrbit,orbit,8,dt);span=damp(span,desiredSpan,5,dt);let aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();viewHeight=damp(viewHeight,portraitName?look.y+.10:focus==='all'?18:13.5,4.2,dt);viewDistance=damp(viewDistance,portraitName?3.4:19,4.2,dt);camera.position.set(look.x+Math.sin(smoothOrbit)*viewDistance,viewHeight,look.z+Math.cos(smoothOrbit)*viewDistance);camera.lookAt(look);
  if(state)for(let n of names){let a=avatars[n],p=state.people[n],q=a.route[0]||a.goal,dx=q.x-a.g.position.x,dz=q.z-a.g.position.z,dist=Math.hypot(dx,dz);
  if(dist<.08&&a.route.length){a.route.shift();q=a.route[0]||a.goal;dx=q.x-a.g.position.x;dz=q.z-a.g.position.z;dist=Math.hypot(dx,dz)}
  let walking=dist>.07,pose=a.pose,sit=!walking&&['sit','movie','table','eat'].includes(p.action),lie=!walking&&['lie','sleep'].includes(p.action);
@@ -145,12 +148,12 @@ export async function createHouseScene(host,select){
  a.arms[i].rotation.x=damp(a.arms[i].rotation.x,arm,9,dt);a.arms[i].rotation.z=damp(a.arms[i].rotation.z,(i===0?-1:1)*(.10+(cooking?.12:0)),8,dt);a.forearms[i].rotation.x=damp(a.forearms[i].rotation.x,elbow,9,dt)}
  a.head.rotation.y=damp(a.head.rotation.y,walking?.045*stride:Math.sin(t*.0007+(n==='Elif'?2:0))*.11,6,dt);a.head.rotation.x=damp(a.head.rotation.x,cooking?.09:eating?.13:0,6,dt);
  let blink=p.action==='sleep'&&!walking||(t+(n==='Elif'?1900:0))%5100<115;a.eyes.forEach(e=>e.visible=!blink);a.lids.forEach(e=>e.visible=blink);
- a.hairLocks.forEach((l,i)=>{l.rotation.z=.015*Math.sin(a.phase+i*.8)*pose.walk+.009*Math.sin(t*.002+i)});a.footShadow.visible=pose.lie<.4;blankets[n].visible=pose.lie>.83&&p.action==='sleep';
+ a.hairLocks.forEach((l,i)=>{l.rotation.z=.015*Math.sin(a.phase+i*.8)*pose.walk+.009*Math.sin(t*.002+i)});a.custom?.frame(p.action,dt,walking,pose);a.footShadow.visible=pose.lie<.4;blankets[n].visible=pose.lie>.83&&p.action==='sleep';
  }
  let cookingNow=state?.meal.phase==='cooking';for(let i=0;i<steam.length;i++){let sp=steam[i],f=(t*.00032+i/steam.length)%1;sp.visible=cookingNow;sp.position.set(-5.44+Math.sin(f*5+i)*.12,1.14+f*.72,-5.05+Math.cos(f*4+i)*.09);sp.scale.setScalar(.16+f*.39);sp.material.opacity=cookingNow?Math.sin(f*Math.PI)*.7:0}
  tvGlow.intensity=damp(tvGlow.intensity,state?.film?3.0+Math.sin(t*.004)*.5:0,3,dt);nightGlow.intensity=damp(nightGlow.intensity,state?.decor.light===2?6:1.2,3,dt);
  camera.updateMatrixWorld();for(let n of names){let a=avatars[n],tag=tags[n];projected.set(a.g.position.x,(['lie','sleep'].includes(state?.people[n]?.action)?1.55:2.1),a.g.position.z).project(camera);tag.hidden=!!portraitName||Math.abs(projected.x)>.92||Math.abs(projected.y)>.90||Math.abs(projected.z)>1;tag.style.left=(projected.x*.5+.5)*100+'%';tag.style.top=(-projected.y*.5+.5)*100+'%'}television(t);renderer.render(scene,camera);raf=requestAnimationFrame(frame)}raf=requestAnimationFrame(frame);
  function photos(urls){let loader=new T.TextureLoader();urls.forEach((u,i)=>{if(!u||!pictures[i])return;loader.load(u,tex=>{if(disposed){tex.dispose();return}tex.colorSpace=T.SRGBColorSpace;textures.add(tex);let m=new T.MeshBasicMaterial({map:tex});mats.add(m);pictures[i].material=m},undefined,()=>{})})}
- function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);ro.disconnect();for(let g of geos)g.dispose();for(let m of mats)m.dispose();for(let t of textures)t.dispose();renderer.dispose();cvs.remove();for(let t of Object.values(tags))t.remove()}
- return {update,focus:setFocus,portrait,rotate:n=>orbit+=n,zoom:n=>{zoom=T.MathUtils.clamp(zoom+n,.7,2.8);resize()},photos,dispose}
+ function dispose(){if(disposed)return;disposed=true;for(let a of Object.values(avatars))a.custom?.dispose();cancelAnimationFrame(raf);ro.disconnect();for(let g of geos)g.dispose();for(let m of mats)m.dispose();for(let t of textures)t.dispose();renderer.dispose();cvs.remove();for(let t of Object.values(tags))t.remove()}
+ return {update,loadAvatar,focus:setFocus,portrait,rotate:n=>orbit+=n,zoom:n=>{zoom=T.MathUtils.clamp(zoom+n,.7,2.8);resize()},photos,dispose}
 }
