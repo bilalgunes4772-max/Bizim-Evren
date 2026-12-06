@@ -5,7 +5,9 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 const source=await readFile(new URL('../public/house-state.js',import.meta.url),'utf8');
-const {initialHouse}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const walk=await readFile(new URL('../public/house-walk.js',import.meta.url),'utf8');
+const walkUri='data:text/javascript;base64,'+Buffer.from(walk).toString('base64');
+const {initialHouse}=await import('data:text/javascript;base64,'+Buffer.from(source.replace('./house-walk.js?v=1',walkUri)).toString('base64'));
 let row={kind:'house_life_v1',version:0,payload:initialHouse()};
 const fixture=String.raw`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/universe.css"><link rel="stylesheet" href="/experience.css"><link rel="stylesheet" href="/house-life.css"><body class="experienceMode"><main><div id="host"></div><p id="status"></p></main><script type="module">
 import {mountHouse} from '/house-life.js';const member=new URLSearchParams(location.search).get('member')||'Bilal';
