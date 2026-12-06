@@ -1,7 +1,7 @@
 
 import {names,rooms,actions,outfits,decorOptions,initialHouse,transitionHouse} from './house-state.js?v=7';
-import {inspectGlb,LIMIT} from './rigged-avatar.js?v=2';
-import {createHouseScene} from './house-scene.js?v=7';
+import {inspectGlb,LIMIT} from './rigged-avatar.js?v=3';
+import {createHouseScene} from './house-scene.js?v=8';
 const roomActions={living:[['sit','Koltuğa otur'],['stand','Ayağa kalk']],kitchen:[['coffee','Kahve yap'],['stand','Ayağa kalk']],dining:[['table','Masaya otur'],['stand','Ayağa kalk']],bedroom:[['lie','Yatağa gir'],['sleep','Uyu'],['stand','Yataktan kalk']],wardrobe:[['stand','Ayağa kalk']]};
 const decorNames={sofa:'Koltuk rengi',sofaShape:'Koltuk modeli',bedShape:'Yatak modeli',tableShape:'Masa modeli',rug:'Halı',wall:'Duvarlar',bed:'Nevresim',cabinet:'Mutfak dolabı',table:'Yemek masası',light:'Aydınlatma',plant:'Bitkiler',frames:'Çerçeveler'};
 const styleColors={white:'#eee9dd',black:'#28282b',denim:'#67859c',home:'#bcb0a2',formal:'#424e60',blue:'#8baac9',red:'#bc3b46',casual:'#e0d3c4'};
@@ -13,7 +13,7 @@ export async function mountHouse(host,api){
  let top=el('div','',root);top.className='houseTop';let title=el('div','',top);el('small','BİLAL & ELİF / ORTAK YAŞAM',title);el('h1','Evimiz',title);let online=el('span','',top);online.className='houseOnline';
  let people=el('div','',root);people.className='housePeople';let stage=el('div','',root);stage.className='houseStage';let viewport=el('div','',stage);viewport.className='houseViewport';
  let stageTop=el('div','',stage);stageTop.className='houseStageTop';let roomLabel=el('span','Salon',stageTop);let full=button('⛶',()=>{stage.classList.toggle('houseFull');document.body.classList.toggle('houseFullscreen',stage.classList.contains('houseFull'));full.textContent=stage.classList.contains('houseFull')?'×':'⛶'},stageTop);full.setAttribute('aria-label','Tam ekran');
- let enter=button('Eve gir · Oyna',()=>enterGame(),root,'houseEnterGame');root.insertBefore(enter,stage);
+ let enter=button('Eve gir · Oyna',()=>enterGame(),root,'houseEnterGame');enter.setAttribute('aria-label','Eve gir · Oyna');root.insertBefore(enter,stage);
  let controls=el('div','',stage);controls.className='houseControls';for(let [t,fn] of [['−',()=>scene?.zoom(-.25)],['+',()=>scene?.zoom(.25)],['↶',()=>scene?.rotate(-.4)],['↷',()=>scene?.rotate(.4)]])button(t,fn,controls);
  let floor=el('div','',root);floor.className='houseRooms';let map=button('Tüm ev',()=>{scene?.focus('all');roomLabel.textContent='Tüm ev'},floor);let tabs={};for(let [k,v] of Object.entries(rooms))tabs[k]=button(v,()=>focus(k),floor);
  let invite=el('div','',root);invite.className='houseInvite';let menu=el('div','',root);menu.className='houseMenu';let modes={};for(let [k,v] of [['activity','Etkileşimler'],['clothes','Gardırop'],['decor','Evi düzenle']])modes[k]=button(v,()=>{mode=k;if(k==='clothes')focus('wardrobe',false);renderPanel()},menu);
