@@ -1,3 +1,4 @@
+import {roomAt,passable} from './house-walk.js?v=1';
 
 export const names=['Bilal','Elif'];
 export const outfits={Bilal:{white:'Beyaz basic',black:'Siyah kombin',denim:'Kot ceket',home:'Ev kıyafeti',formal:'Şık kombin'},Elif:{blue:'Mavi elbise',red:'Kırmızı elbise',black:'Siyah elbise',home:'Ev kıyafeti',casual:'Günlük kombin'}};
@@ -9,9 +10,10 @@ export function initialHouse(){return {people:{Bilal:{room:'living',action:'stan
 export function transitionHouse(input,a,member,now=Date.now()){
  if(!names.includes(member))throw Error('Üye doğrulanamadı.');
  const s=JSON.parse(JSON.stringify(input));s.decor={...initialHouse().decor,...s.decor};const me=s.people[member],other=names.find(n=>n!==member);let message='';
- const move=(who,room,action='stand')=>Object.assign(s.people[who],{room,action,at:now});
+ const move=(who,room,action='stand')=>{delete s.people[who].position;return Object.assign(s.people[who],{room,action,at:now})};
  function doAction(who,action){if(!actions[action])throw Error('Geçersiz hareket.');let p=s.people[who];move(who,roomFor(action)||p.room,action)}
  switch(a.type){
+ case 'walk':{let {x,z,rot}=a;if(!passable(x,z,s.decor)||!Number.isFinite(rot))throw Error('Geçersiz yürüyüş konumu.');me.position={x,z,rot:Math.atan2(Math.sin(rot),Math.cos(rot))};me.room=roomAt(x,z);me.action='stand';me.at=now;return {state:s,message:''}}
  case 'move':if(!rooms[a.room])throw Error('Geçersiz oda.');move(member,a.room);message=rooms[a.room]+' konumuna geçti';break;
  case 'action':if(!actions[a.action]||['cook','serve','eat','movie','dress'].includes(a.action))throw Error('Bu eylem kendi kontrolünden başlatılır.');doAction(member,a.action);message=actions[a.action][0];break;
  case 'avatarPack':{if(!a.models||Object.keys(a.models).length!==2)throw Error('İki karakter gerekli.');for(let n of names){let m=a.models[n];if(!m||Object.keys(m).length!==Object.keys(outfits[n]).length||!Object.keys(outfits[n]).every(k=>typeof m[k]==='string'&&/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.glb$/i.test(m[k])))throw Error('Karakter paketi eksik.');s.people[n].models={...m}}message='İki özel karakter ve tüm kombinleri kaydedildi';break}
