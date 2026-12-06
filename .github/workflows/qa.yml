@@ -16,7 +16,11 @@ jobs:
       - run: node --test tests/*.test.mjs
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, activities, puzzle, walking, house]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,16 +28,20 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.57.0 three@0.160.1
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser-smoke.mjs
-      - run: node tests/atlas-browser.mjs
-      - run: node tests/studio-browser.mjs
-      - run: node tests/experience-browser.mjs
-      - run: node tests/residence-puzzle-browser.mjs
-      - run: node tests/house-walk-browser.mjs
-      - run: node tests/house-browser.mjs
+      - name: Run browser suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.suite }}" in
+            core) node tests/browser-smoke.mjs; node tests/atlas-browser.mjs ;;
+            activities) node tests/studio-browser.mjs; node tests/experience-browser.mjs ;;
+            puzzle) node tests/residence-puzzle-browser.mjs ;;
+            walking) node tests/house-walk-browser.mjs ;;
+            house) node tests/house-browser.mjs ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: island-browser-screenshots
+          name: browser-screenshots-${{ matrix.suite }}
           path: browser-artifacts/
           if-no-files-found: ignore

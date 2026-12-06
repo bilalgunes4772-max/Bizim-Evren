@@ -15,7 +15,7 @@ export function inspectGlb(data){
 }
 export const matches={
  stand:/idle|stand|breath/i,walk:/walk|locomotion/i,sit:/sit|seated/i,movie:/sit|seated/i,table:/sit|seated/i,
- eat:/eat|drink/i,cook:/cook|stir|chop/i,coffee:/drink|pour|cook/i,serve:/carry|serve/i,dress:/dress|idle/i,lie:/lie|lying|lay|sleep/i,sleep:/sleep|lie|lying/i
+ eat:/eat|drink/i,cook:/cook|stir|chop/i,coffee:/drink|pour|cook/i,serve:/carry|serve/i,dress:/dress|idle/i,lie:/lie|lying|lay|sleep/i,sleep:/sleep|lie|lying/i,hug:/hug|embrace/i
 };
 function norm(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/mixamorig|armature|bip001|bip01/g,'')}
 function findBone(bones,words){for(let q of words){let b=bones.find(b=>norm(b.name)===q||norm(b.name).endsWith(q));if(b)return b}return null}
@@ -35,22 +35,22 @@ export async function createRiggedActor(T,buffer,height=1.85){
  const rig=Object.fromEntries(Object.entries(aliases).map(([key,words])=>[key,findBone(bones,words)]));
  const rest=new Map(bones.map(b=>[b,b.quaternion.clone()])),mixer=new T.AnimationMixer(model);
  const clips=gltf.animations.map(c=>{let tracks=c.tracks.filter(t=>!(/(^|[./:])(position|translation)$/.test(t.name)&&/hips|pelvis|root|armature/i.test(t.name)));return new T.AnimationClip(c.name,c.duration,tracks)});
- let active=null,activeKey='',time=0,disposed=false,angle=0,vertical=0,shift=0;const deltaQ=new T.Quaternion(),axis=new T.Vector3(1,0,0);
- function local(b,x,dt){if(!b)return;deltaQ.setFromAxisAngle(axis,x);let dest=rest.get(b).clone().multiply(deltaQ);b.quaternion.slerp(dest,1-Math.exp(-9*dt))}
+ let active=null,activeKey='',time=0,disposed=false,angle=0,vertical=0,shift=0;const deltaQ=new T.Quaternion(),sideQ=new T.Quaternion(),axis=new T.Vector3(1,0,0),sideAxis=new T.Vector3(0,0,1);
+ function local(b,x,dt,z=0){if(!b)return;deltaQ.setFromAxisAngle(axis,x);sideQ.setFromAxisAngle(sideAxis,z);let dest=rest.get(b).clone().multiply(deltaQ).multiply(sideQ);b.quaternion.slerp(dest,1-Math.exp(-9*dt))}
  function frame(action,dt,walking,pose){
  if(disposed)return;time+=dt;let key=walking?'walk':action,clip=clips.find(c=>matches[key]?.test(c.name));
  if(activeKey!==key){activeKey=key;if(active){active.fadeOut(.20);active=null}if(clip){active=mixer.clipAction(clip);active.reset().fadeIn(.22).play()}}
- mixer.update(dt);
+ if(active&&key==='walk')active.setEffectiveTimeScale(Math.max(.55,Math.min(1.6,(pose.speed||0)/1.75)));mixer.update(dt);
  // Use authored clips when available; otherwise animate recognized humanoid joints.
  let sit=pose.sit,lie=pose.lie,walk=pose.walk,blend=1-Math.exp(-6*dt);
  angle+=((-Math.PI/2*lie)-angle)*blend;vertical+=((1.03*lie-.33*sit)-vertical)*blend;shift+=((.25*lie)-shift)*blend;
  container.position.set(0,vertical,shift);container.rotation.x=angle;
  if(!clip||key==='eat'){
- let phase=time*8,step=Math.sin(phase),work=['cook','coffee','serve','eat'].includes(key);
+ let phase=Number.isFinite(pose.phase)?pose.phase:time*8,step=Math.sin(phase),work=['cook','coffee','serve','eat'].includes(key);
  local(rig.leftLeg,-1.3*sit+step*.45*walk,dt);local(rig.rightLeg,-1.3*sit-step*.45*walk,dt);
  local(rig.leftKnee,1.4*sit+Math.max(0,-step)*.65*walk,dt);local(rig.rightKnee,1.4*sit+Math.max(0,step)*.65*walk,dt);
  if(!clip){local(rig.leftArm,-step*.36*walk-(work?.65:.04),dt);local(rig.rightArm,step*.36*walk-(work?.65:.04),dt);
- local(rig.leftForeArm,work?-.9+Math.sin(time*3)*.25:-.12,dt);local(rig.rightForeArm,work?-.9+Math.cos(time*3)*.25:-.12,dt);local(rig.spine,work?.08:Math.sin(time*1.4)*.016,dt)}
+ local(rig.leftForeArm,work?-.9+Math.sin(time*3)*.25:-.12,dt);local(rig.rightForeArm,work?-.9+Math.cos(time*3)*.25:-.12,dt);local(rig.spine,work?.08:Math.sin(time*1.4)*.016,dt);if(pose.hug>.001){let e=pose.hug;local(rig.leftArm,-1.15*e,dt,.30*e);local(rig.rightArm,-1.15*e,dt,-.30*e);local(rig.leftForeArm,-.95*e,dt);local(rig.rightForeArm,-.95*e,dt);local(rig.spine,.10*e,dt)}}
  }
  // Sit and lie clips generally already contain their own body displacement.
  if(clip&&['sit','movie','table'].includes(key))container.position.y=0;
