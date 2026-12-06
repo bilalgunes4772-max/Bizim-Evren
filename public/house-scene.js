@@ -1,6 +1,6 @@
 
 import {names} from './house-state.js';
-import {createRiggedActor} from './rigged-avatar.js?v=1';
+import {createRiggedActor} from './rigged-avatar.js?v=2';
 export async function createHouseScene(host,select){
  const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');if(!host.isConnected)throw Error('Ev kapatıldı.');
  const scene=new T.Scene();scene.background=new T.Color(0x23272c);const camera=new T.OrthographicCamera(-10,10,10,-10,.1,100),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;host.append(renderer.domElement);const cvs=renderer.domElement;cvs.style.cssText='display:block;width:100%;height:100%;touch-action:none';let disposed=false,raf,last=0,zoom=1,orbit=.67,focus='all',state=null;
