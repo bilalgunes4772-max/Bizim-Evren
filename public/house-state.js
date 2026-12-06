@@ -14,6 +14,7 @@ export function transitionHouse(input,a,member,now=Date.now()){
  switch(a.type){
  case 'move':if(!rooms[a.room])throw Error('Geçersiz oda.');move(member,a.room);message=rooms[a.room]+' konumuna geçti';break;
  case 'action':if(!actions[a.action]||['cook','serve','eat','movie','dress'].includes(a.action))throw Error('Bu eylem kendi kontrolünden başlatılır.');doAction(member,a.action);message=actions[a.action][0];break;
+ case 'avatarModel':{if(!outfits[member][a.outfit])throw Error('Geçersiz kombin.');if(a.path!==null&&(!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.glb$/i.test(a.path)))throw Error('Geçersiz model yolu.');me.models={...(me.models||{})};if(a.path)me.models[a.outfit]=a.path;else delete me.models[a.outfit];message='Özel karakter modeli güncellendi';break}
  case 'outfit':if(!outfits[member][a.outfit])throw Error('Geçersiz kombin.');move(member,'wardrobe','dress');me.outfit=a.outfit;message=outfits[member][a.outfit]+' giydi';break;
  case 'decor':if(!decorOptions[a.key]||!Number.isInteger(a.value)||a.value<0||a.value>=decorOptions[a.key].length)throw Error('Geçersiz dekor.');s.decor[a.key]=a.value;message='Ev düzeni değişti';break;
  case 'recipe':if(!['Makarna','Kahvaltı','Pizza','Kahve','Tatlı'].includes(a.recipe))throw Error('Geçersiz tarif.');if(s.meal.phase==='cooking'||s.meal.phase==='ready')throw Error('Önce mevcut yemeği servis edin.');s.meal={recipe:a.recipe,phase:'empty',cooks:[],eaten:[],started:0};message=a.recipe+' seçildi';break;
