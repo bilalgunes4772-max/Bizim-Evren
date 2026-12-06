@@ -1,7 +1,7 @@
 
 import {names,rooms,actions,outfits,decorOptions,initialHouse,transitionHouse} from './house-state.js?v=8';
 import {inspectGlb,LIMIT} from './rigged-avatar.js?v=4';
-import {createHouseScene} from './house-scene.js?v=11';
+import {createHouseScene} from './house-scene.js?v=12';
 const roomActions={living:[['sit','Koltuğa otur'],['stand','Ayağa kalk']],kitchen:[['coffee','Kahve yap'],['stand','Ayağa kalk']],dining:[['table','Masaya otur'],['stand','Ayağa kalk']],bedroom:[['lie','Yatağa gir'],['sleep','Uyu'],['stand','Yataktan kalk']],wardrobe:[['stand','Ayağa kalk']]};
 const decorNames={sofa:'Koltuk rengi',sofaShape:'Koltuk modeli',bedShape:'Yatak modeli',tableShape:'Masa modeli',rug:'Halı',wall:'Duvarlar',bed:'Nevresim',cabinet:'Mutfak dolabı',table:'Yemek masası',light:'Aydınlatma',plant:'Bitkiler',frames:'Çerçeveler'};
 const styleColors={white:'#eee9dd',black:'#28282b',denim:'#67859c',home:'#bcb0a2',formal:'#424e60',blue:'#8baac9',red:'#bc3b46',casual:'#e0d3c4'};
