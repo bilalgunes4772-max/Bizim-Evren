@@ -45,15 +45,15 @@ export async function createRiggedActor(T,buffer,height=1.85){
  let sit=pose.sit,lie=pose.lie,walk=pose.walk,blend=1-Math.exp(-6*dt);
  angle+=((-Math.PI/2*lie)-angle)*blend;vertical+=((1.03*lie-.33*sit)-vertical)*blend;shift+=((.25*lie)-shift)*blend;
  container.position.set(0,vertical,shift);container.rotation.x=angle;
- if(!clip){
+ if(!clip||key==='eat'){
  let phase=time*8,step=Math.sin(phase),work=['cook','coffee','serve','eat'].includes(key);
  local(rig.leftLeg,-1.3*sit+step*.45*walk,dt);local(rig.rightLeg,-1.3*sit-step*.45*walk,dt);
  local(rig.leftKnee,1.4*sit+Math.max(0,-step)*.65*walk,dt);local(rig.rightKnee,1.4*sit+Math.max(0,step)*.65*walk,dt);
- local(rig.leftArm,-step*.36*walk-(work?.65:.04),dt);local(rig.rightArm,step*.36*walk-(work?.65:.04),dt);
- local(rig.leftForeArm,work?-.9+Math.sin(time*3)*.25:-.12,dt);local(rig.rightForeArm,work?-.9+Math.cos(time*3)*.25:-.12,dt);local(rig.spine,work?.08:Math.sin(time*1.4)*.016,dt)
+ if(!clip){local(rig.leftArm,-step*.36*walk-(work?.65:.04),dt);local(rig.rightArm,step*.36*walk-(work?.65:.04),dt);
+ local(rig.leftForeArm,work?-.9+Math.sin(time*3)*.25:-.12,dt);local(rig.rightForeArm,work?-.9+Math.cos(time*3)*.25:-.12,dt);local(rig.spine,work?.08:Math.sin(time*1.4)*.016,dt)}
  }
  // Sit and lie clips generally already contain their own body displacement.
- if(clip&&['sit','movie','table','eat'].includes(key))container.position.y=0;
+ if(clip&&['sit','movie','table'].includes(key))container.position.y=0;
  if(clip&&['lie','sleep'].includes(key)){container.rotation.x=0;container.position.y=.75;container.position.z=0}
  }
  function dispose(){if(disposed)return;disposed=true;mixer.stopAllAction();mixer.uncacheRoot(model);container.removeFromParent();disposeAsset(model)}
