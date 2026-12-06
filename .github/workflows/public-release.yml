@@ -19,14 +19,14 @@ jobs:
           set -euo pipefail
           base=https://bizim-evren.carsi-dogu-anadolu.workers.dev
           curl --fail --silent --show-error --max-time 15 "$base/?v=${GITHUB_SHA}" -o /tmp/evren.html
-          if ! grep -Fq "house-life.js?v=10" /tmp/evren.html; then echo "Published HTML does not reference the new room"; grep -oE "(experience|studio|residence3d|puzzle-pro|house-life)\.js\?v=[0-9]+" /tmp/evren.html | sort -u || true; exit 1; fi
+          if ! grep -Fq "house-life.js?v=11" /tmp/evren.html; then echo "Published HTML does not reference the new room"; grep -oE "(experience|studio|residence3d|puzzle-pro|house-life)\.js\?v=[0-9]+" /tmp/evren.html | sort -u || true; exit 1; fi
           grep -Fq "puzzle-pro.js?v=1" /tmp/evren.html || { echo "Published HTML does not reference the new puzzle"; exit 1; }
           grep -Fq "experience.css?v=1" /tmp/evren.html
           curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=2" -o /tmp/evren.js
           grep -Fq "export async function mountExperience" /tmp/evren.js
           curl --fail --silent --show-error --max-time 15 "$base/experience.css?v=1" -o /tmp/evren.css
           grep -Fq ".expSyncRing" /tmp/evren.css
-          curl --fail --silent --show-error --max-time 15 "$base/house-life.js?v=10" -o /tmp/evren-room.js
+          curl --fail --silent --show-error --max-time 15 "$base/house-life.js?v=11" -o /tmp/evren-room.js
           grep -Fq "export async function mountHouse" /tmp/evren-room.js
           grep -Fq "async function importCharacterPack" /tmp/evren-room.js
           grep -Fq "async function enterGame" /tmp/evren-room.js
@@ -34,12 +34,14 @@ jobs:
           grep -Fq "export function stepWalk" /tmp/evren-walk.js
           curl --fail --silent --show-error --max-time 15 "$base/puzzle-pro.js?v=1" -o /tmp/evren-puzzle.js
           grep -Fq "export function piecePath" /tmp/evren-puzzle.js
-          grep -Fq "house-scene.js?v=10" /tmp/evren-room.js
-          curl --fail --silent --show-error --max-time 15 "$base/house-scene.js?v=10" -o /tmp/evren-scene.js
+          grep -Fq "house-scene.js?v=11" /tmp/evren-room.js
+          curl --fail --silent --show-error --max-time 15 "$base/house-scene.js?v=11" -o /tmp/evren-scene.js
           grep -Fq "function portrait(n)" /tmp/evren-scene.js
           grep -Fq "const steamCanvas" /tmp/evren-scene.js
           curl --fail --silent --show-error --max-time 15 "$base/house-audio.js?v=1" -o /tmp/evren-audio.js
           grep -Fq "export function advanceFootsteps" /tmp/evren-audio.js
-          curl --fail --silent --show-error --max-time 15 "$base/rigged-avatar.js?v=3" -o /tmp/evren-rig.js
+          curl --fail --silent --show-error --max-time 15 "$base/rigged-avatar.js?v=4" -o /tmp/evren-rig.js
           grep -Fq "export async function createRiggedActor" /tmp/evren-rig.js
+          curl --fail --silent --show-error --max-time 15 "$base/house-state.js?v=8" -o /tmp/evren-state.js
+          grep -Fq "export const hugPositions" /tmp/evren-state.js
           echo "Published landscape gameplay, private avatar pack and puzzle assets confirmed."

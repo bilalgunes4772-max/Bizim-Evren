@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {initialHouse,transitionHouse,hugPositions} from '../public/house-state.js';
+import {passable} from '../public/house-walk.js';
+import {planRoute} from '../public/house-navigation.js';
+const send=(s,a,who='Bilal',now=1000)=>transitionHouse(s,a,who,now).state;
+const invited=()=>send(initialHouse(),{type:'invite',action:'hug'});
+const paired=()=>send(invited(),{type:'accept'},'Elif',2000);
+test('hug needs a valid partner acceptance',()=>{let s=invited();assert.equal(s.people.Bilal.action,'stand');assert.equal(s.people.Elif.action,'stand');assert.throws(()=>send(s,{type:'accept'}));assert.throws(()=>send(s,{type:'accept'},'Elif',122000));assert.throws(()=>send(initialHouse(),{type:'action',action:'hug'}));s=send(s,{type:'accept'},'Elif');assert.equal(s.people.Bilal.action,'hug');assert.equal(s.people.Elif.action,'hug');assert.equal(s.invite,null)});
+test('either partner can stop and movement cancels both poses',()=>{for(const who of ['Bilal','Elif']){let s=send(paired(),{type:'endHug'},who);for(const n of ['Bilal','Elif'])assert.equal(s.people[n].action,'stand');s=send(paired(),{type:'walk',x:-2.2,z:1.8,rot:0},who);for(const n of ['Bilal','Elif'])assert.equal(s.people[n].action,'stand')}});
+test('meeting positions are distinct, facing one another and reachable',()=>{for(const sofaShape of [0,1,2])for(const p of Object.values(hugPositions)){assert.ok(passable(p.x,p.z,{sofaShape}));assert.ok(planRoute({x:-.5,z:.55},p,{sofaShape}))}assert.ok(Math.abs(hugPositions.Elif.rot-hugPositions.Bilal.rot-Math.PI)<1e-8);assert.ok(Math.hypot(hugPositions.Elif.x-hugPositions.Bilal.x,hugPositions.Elif.z-hugPositions.Bilal.z)>.5)});
