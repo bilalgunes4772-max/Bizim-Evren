@@ -1,0 +1,61 @@
+
+export const LIMIT=25*1024*1024;
+const base='https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js';
+export function inspectGlb(data){
+ if(!(data instanceof ArrayBuffer)||data.byteLength<20||data.byteLength>LIMIT)throw Error('GLB dosyası 25 MB altında olmalı.');
+ let dv=new DataView(data);if(dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2||dv.getUint32(8,true)!==data.byteLength||dv.getUint32(16,true)!==0x4e4f534a)throw Error('Geçerli GLB 2.0 dosyası değil.');
+ let n=dv.getUint32(12,true);if(n>data.byteLength-20)throw Error('GLB dosyası bozuk.');
+ let j;try{j=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,n)))}catch{throw Error('GLB verisi bozuk.')}
+ if(!j.skins?.length||!j.nodes?.some(x=>Number.isInteger(x.skin)))throw Error('Model bir insan iskeleti ve skin içermeli.');
+ if([...(j.buffers||[]),...(j.images||[])].some(x=>typeof x.uri==='string'&&!x.uri.startsWith('data:')))throw Error('Model harici dosya içermemeli. Dokuları GLB içine göm.');
+ let unsupported=(j.extensionsRequired||[]).filter(x=>['KHR_draco_mesh_compression','EXT_meshopt_compression','KHR_texture_basisu'].includes(x));if(unsupported.length)throw Error('Sıkıştırılmamış GLB olarak dışa aktar.');
+ let vertices=(j.meshes||[]).flatMap(m=>m.primitives||[]).reduce((sum,p)=>sum+(j.accessors?.[p.attributes?.POSITION]?.count||0),0);
+ if(vertices>300000)throw Error('Mobil kullanım için model 300 bin verteks altında olmalı.');
+ return {vertices,clips:(j.animations||[]).map((a,i)=>a.name||'Animation '+(i+1))};
+}
+export const matches={
+ stand:/idle|stand|breath/i,walk:/walk|locomotion/i,sit:/sit|seated/i,movie:/sit|seated/i,table:/sit|seated/i,
+ eat:/eat|drink/i,cook:/cook|stir|chop/i,coffee:/drink|pour|cook/i,serve:/carry|serve/i,dress:/dress|idle/i,lie:/lie|lying|lay|sleep/i,sleep:/sleep|lie|lying/i
+};
+function norm(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/mixamorig|armature|bip001|bip01/g,'')}
+function findBone(bones,words){for(let q of words){let b=bones.find(b=>norm(b.name)===q||norm(b.name).endsWith(q));if(b)return b}return null}
+const aliases={hips:['hips','pelvis'],spine:['spine1','spine','chest'],head:['head'],leftArm:['leftarm','leftupperarm','upperarml','lupperarm'],rightArm:['rightarm','rightupperarm','upperarmr','rupperarm'],leftForeArm:['leftforearm','leftlowerarm','lowerarml','lforearm'],rightForeArm:['rightforearm','rightlowerarm','lowerarmr','rforearm'],leftLeg:['leftupleg','leftthigh','thighl','lthigh'],rightLeg:['rightupleg','rightthigh','thighr','rthigh'],leftKnee:['leftleg','leftshin','calfl','leftlowerleg'],rightKnee:['rightleg','rightshin','calfr','rightlowerleg']};
+function disposeAsset(obj){const geo=new Set(),mat=new Set(),tex=new Set();obj.traverse(o=>{if(o.geometry)geo.add(o.geometry);for(let m of [].concat(o.material||[])){mat.add(m);for(let v of Object.values(m))if(v?.isTexture)tex.add(v)}});geo.forEach(x=>x.dispose());mat.forEach(x=>x.dispose());tex.forEach(x=>x.dispose())}
+let loaderPromise;
+export async function createRiggedActor(T,buffer,height=1.85){
+ const metadata=inspectGlb(buffer);
+ if(!loaderPromise)loaderPromise=import(base).catch(e=>{loaderPromise=null;throw e});
+ let {GLTFLoader}=await loaderPromise,loader=new GLTFLoader(),gltf=await loader.parseAsync(buffer,'');
+ const model=gltf.scene,container=new T.Group(),pivot=new T.Group();container.add(pivot);pivot.add(model);
+ const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+ if(!Number.isFinite(size.y)||size.y<.001||size.y>100000){disposeAsset(model);throw Error('Model boyutu geçersiz.')}
+ model.position.sub(new T.Vector3(center.x,bounds.min.y,center.z));pivot.scale.setScalar(height/size.y);
+ const bones=[];let skinned=0;model.traverse(o=>{if(o.isBone)bones.push(o);if(o.isSkinnedMesh)skinned++;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+ if(!skinned){disposeAsset(model);throw Error('Modelin hareketli skin verisi yok.')}
+ const rig=Object.fromEntries(Object.entries(aliases).map(([key,words])=>[key,findBone(bones,words)]));
+ const rest=new Map(bones.map(b=>[b,b.quaternion.clone()])),mixer=new T.AnimationMixer(model);
+ const clips=gltf.animations.map(c=>{let tracks=c.tracks.filter(t=>!(/(^|[./:])(position|translation)$/.test(t.name)&&/hips|pelvis|root|armature/i.test(t.name)));return new T.AnimationClip(c.name,c.duration,tracks)});
+ let active=null,activeKey='',time=0,disposed=false,angle=0,vertical=0,shift=0;const deltaQ=new T.Quaternion(),axis=new T.Vector3(1,0,0);
+ function local(b,x,dt){if(!b)return;deltaQ.setFromAxisAngle(axis,x);let dest=rest.get(b).clone().multiply(deltaQ);b.quaternion.slerp(dest,1-Math.exp(-9*dt))}
+ function frame(action,dt,walking,pose){
+ if(disposed)return;time+=dt;let key=walking?'walk':action,clip=clips.find(c=>matches[key]?.test(c.name));
+ if(activeKey!==key){activeKey=key;if(active){active.fadeOut(.20);active=null}if(clip){active=mixer.clipAction(clip);active.reset().fadeIn(.22).play()}}
+ mixer.update(dt);
+ // Use authored clips when available; otherwise animate recognized humanoid joints.
+ let sit=pose.sit,lie=pose.lie,walk=pose.walk,blend=1-Math.exp(-6*dt);
+ angle+=((-Math.PI/2*lie)-angle)*blend;vertical+=((1.03*lie-.33*sit)-vertical)*blend;shift+=((.25*lie)-shift)*blend;
+ container.position.set(0,vertical,shift);container.rotation.x=angle;
+ if(!clip){
+ let phase=time*8,step=Math.sin(phase),work=['cook','coffee','serve','eat'].includes(key);
+ local(rig.leftLeg,-1.3*sit+step*.45*walk,dt);local(rig.rightLeg,-1.3*sit-step*.45*walk,dt);
+ local(rig.leftKnee,1.4*sit+Math.max(0,-step)*.65*walk,dt);local(rig.rightKnee,1.4*sit+Math.max(0,step)*.65*walk,dt);
+ local(rig.leftArm,-step*.36*walk-(work?.65:.04),dt);local(rig.rightArm,step*.36*walk-(work?.65:.04),dt);
+ local(rig.leftForeArm,work?-.9+Math.sin(time*3)*.25:-.12,dt);local(rig.rightForeArm,work?-.9+Math.cos(time*3)*.25:-.12,dt);local(rig.spine,work?.08:Math.sin(time*1.4)*.016,dt)
+ }
+ // Sit and lie clips generally already contain their own body displacement.
+ if(clip&&['sit','movie','table','eat'].includes(key))container.position.y=0;
+ if(clip&&['lie','sleep'].includes(key)){container.rotation.x=0;container.position.y=.75;container.position.z=0}
+ }
+ function dispose(){if(disposed)return;disposed=true;mixer.stopAllAction();mixer.uncacheRoot(model);container.removeFromParent();disposeAsset(model)}
+ return {object:container,metadata,frame,dispose}
+}
