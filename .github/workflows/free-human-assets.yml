@@ -1,0 +1,83 @@
+name: Free human avatar asset build
+on:
+  push:
+    branches: [free-human-avatars]
+    paths:
+      - '.github/workflows/free-human-assets.yml'
+      - 'tools/export-free-humans.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kblood/CharacterCreator
+          ref: 852e48f316b90a0937234886630e4fb4cdfd1f78
+          path: generator-source
+          persist-credentials: false
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare local generator and headless Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/evren-character-site
+          cp -R generator-source/web/. /tmp/evren-character-site/
+          cp generator-source/output/*.glb generator-source/output/*.json /tmp/evren-character-site/
+          test -s /tmp/evren-character-site/base_body.glb
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/evren-character-site >/tmp/evren-character-http.log 2>&1 &
+          node tools/export-free-humans.mjs
+      - name: Upload generated GLBs and visual QA screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-human-models
+          path: generated-humans/
+          if-no-files-found: error
+  commit-assets:
+    needs: generate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free-human-avatars
+      - uses: actions/download-artifact@v4
+        with:
+          name: free-human-models
+          path: generated-humans
+      - name: Validate and stage models
+        run: |
+          python3 - <<'PY'
+          import json, struct, pathlib
+          src=pathlib.Path('generated-humans')
+          expected={f'{n}-{o}.glb' for n, outfits in [('bilal',['white','black','denim','home','formal']),('elif',['blue','red','black','home','casual'])] for o in outfits}
+          assert {p.name for p in src.glob('*.glb')}==expected
+          for p in src.glob('*.glb'):
+              b=p.read_bytes()
+              assert 20<len(b)<=25*1024*1024
+              magic,version,size,jlen,kind=struct.unpack_from('<5I',b)
+              assert magic==0x46546c67 and version==2 and size==len(b) and kind==0x4e4f534a
+              j=json.loads(b[20:20+jlen])
+              assert j.get('skins') and any('skin' in n for n in j['nodes'])
+              assert any('walk' in a.get('name','').lower() for a in j.get('animations',[]))
+              assert all(not x.get('uri') or x['uri'].startswith('data:') for x in j.get('images',[])+j.get('buffers',[]))
+              assert sum(j['accessors'][p['attributes']['POSITION']]['count'] for m in j['meshes'] for p in m['primitives'])<=300000
+          PY
+          mkdir -p public/characters/humans
+          cp generated-humans/*.glb generated-humans/manifest.json public/characters/humans/
+          printf '%s\n' 'CC0 MakeHuman / MPFB assets and CharacterCreator generated output.' 'Source: https://github.com/kblood/CharacterCreator/tree/852e48f316b90a0937234886630e4fb4cdfd1f78' > public/characters/humans/LICENSE.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/characters/humans
+          git diff --cached --quiet || git commit -m 'Add ten validated CC0 skinned human wardrobe models'
+          git push origin HEAD:free-human-avatars
