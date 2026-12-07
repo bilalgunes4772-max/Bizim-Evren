@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../public/house-state.js',import.meta.url),'utf8');
+const walk=await readFile(new URL('../public/house-walk.js',import.meta.url),'utf8');
+const uri='data:text/javascript;base64,'+Buffer.from(walk).toString('base64');
+const {initialHouse,transitionHouse,atmospheres}=await import('data:text/javascript;base64,'+Buffer.from(src.replace('./house-walk.js?v=1',uri)).toString('base64'));
+test('atmospheres affect shared lighting but preserve decor, positions and meal',()=>{const base=initialHouse();base.people.Bilal.position={x:-4,z:2,rot:0};base.decor.sofa=2;for(const [preset,v] of Object.entries(atmospheres)){const {state}=transitionHouse(base,{type:'atmosphere',preset},'Elif',123);assert.equal(state.atmosphere,preset);assert.equal(state.decor.light,v.light);assert.equal(state.decor.sofa,2);assert.deepEqual(state.people,base.people);assert.deepEqual(state.meal,base.meal);assert.equal(base.atmosphere,undefined)}});
+test('manual lighting removes preset while furniture change preserves it',()=>{let {state}=transitionHouse(initialHouse(),{type:'atmosphere',preset:'rain'},'Bilal',1);state=transitionHouse(state,{type:'decor',key:'sofa',value:1},'Elif',2).state;assert.equal(state.atmosphere,'rain');state=transitionHouse(state,{type:'decor',key:'light',value:2},'Elif',3).state;assert.equal(state.atmosphere,undefined);assert.equal(state.decor.light,2)});
+test('invalid atmosphere keys and unauthenticated members fail',()=>{for(const preset of ['toString','__proto__','snow',null])assert.throws(()=>transitionHouse(initialHouse(),{type:'atmosphere',preset},'Bilal'));assert.throws(()=>transitionHouse(initialHouse(),{type:'atmosphere',preset:'rain'},'guest'))});
