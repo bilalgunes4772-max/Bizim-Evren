@@ -21,10 +21,10 @@ jobs:
           curl --fail --silent --show-error --max-time 15 "$base/?v=${GITHUB_SHA}" -o /tmp/evren.html
           if ! grep -Fq "house-life.js?v=15" /tmp/evren.html; then echo "Published HTML does not reference the new room"; grep -oE "(experience|studio|residence3d|puzzle-pro|house-life)\.js\?v=[0-9]+" /tmp/evren.html | sort -u || true; exit 1; fi
           grep -Fq "puzzle-pro.js?v=3" /tmp/evren.html || { echo "Published HTML does not reference the new puzzle"; exit 1; }
-          grep -Fq "experience.css?v=2" /tmp/evren.html
-          curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=4" -o /tmp/evren.js
+          grep -Fq "experience.css?v=3" /tmp/evren.html
+          curl --fail --silent --show-error --max-time 15 "$base/experience.js?v=5" -o /tmp/evren.js
           grep -Fq "export async function mountExperience" /tmp/evren.js
-          curl --fail --silent --show-error --max-time 15 "$base/experience.css?v=2" -o /tmp/evren.css
+          curl --fail --silent --show-error --max-time 15 "$base/experience.css?v=3" -o /tmp/evren.css
           grep -Fq ".expSyncRing" /tmp/evren.css
           curl --fail --silent --show-error --max-time 15 "$base/house-life.js?v=15" -o /tmp/evren-room.js
           grep -Fq "export async function mountHouse" /tmp/evren-room.js
@@ -36,6 +36,8 @@ jobs:
           grep -Fq "export function piecePath" /tmp/evren-puzzle.js
           grep -Fq "export function dropPosition" /tmp/evren-puzzle.js
           grep -Fq "export function archiveTimeline" /tmp/evren.js
+          grep -Fq "export function signalTransition" /tmp/evren.js
+          grep -Fq ".signalGrid" /tmp/evren.css
           grep -Fq "export function quarterTurn" /tmp/evren-puzzle.js
           grep -Fq "kitchen-duet.js?v=1" /tmp/evren.html
           curl --fail --silent --show-error --max-time 15 "$base/kitchen-duet.js?v=1" -o /tmp/evren-kitchen.js
