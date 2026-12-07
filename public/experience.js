@@ -16,9 +16,49 @@ export const prompts=[
 const day=n=>new Date(n+10800000).toISOString().slice(0,10);
 const questionIndex=n=>Math.floor((n+10800000)/86400000)%prompts.length;
 export function initialRitual(now=Date.now()){return {daily:{date:day(now),answers:{},index:questionIndex(now)},history:[],sync:{round:0,phase:'waiting',ready:{},start:0,taps:{},last:null,best:null,total:0}}}
+
+const signalDirs=[['↑','Yukarı',0,-1],['→','Sağ',1,0],['↓','Aşağı',0,1],['←','Sol',-1,0]];
+const signalMaps=[[12,7,8,3,2,1,6],[12,17,18,23,22,21,16],[12,11,6,5,10,15,16],[12,13,18,19,14,9,8],[12,7,6,1,0,5,10],[12,17,16,21,20,15,10]];
+export function signalPath(seed,sector){const base=signalMaps[((seed%6)+sector*2)%6];const turn=Math.floor(seed/6)%4;return base.map(index=>{let x=index%5,y=Math.floor(index/5);for(let i=0;i<turn;i++)[x,y]=[4-y,x];return y*5+x})}
+export function initialSignal(round=0,seed=0){return {round,seed,phase:'waiting',ready:{},sector:0,step:0,hearts:3,hint:null,mistakes:0,completed:0,best:null,started:0,finished:0}}
+export function signalRole(g,member){return member===pair[(g.round+g.sector)%2]?'pilot':'navigator'}
+export function signalTransition(input,a,member,now=Date.now()){
+ if(!pair.includes(member))throw Error('Üyelik doğrulanamadı.');
+ const g=JSON.parse(JSON.stringify(input||initialSignal()));
+ if(a.round!==g.round)throw Error('Bu sefer değişti.');
+ let message='';
+ if(a.type==='signalReady'){
+  if(g.phase!=='waiting'||g.ready[member])throw Error('Hazırlık tamamlandı.');
+  g.ready[member]=true;
+  if(pair.every(p=>g.ready[p])){g.phase='playing';g.started=now;g.seed=Math.floor(now%2147483647);message='Gece yolculuğu başladı.'}
+  else message='Yol arkadaşın bekleniyor.';
+ }else if(a.type==='signalNext'){
+  if(!['won','lost'].includes(g.phase))throw Error('Sefer henüz bitmedi.');
+  return {state:{...initialSignal(g.round+1,g.seed),completed:g.completed,best:g.best},message:'Yeni sefer hazır.'};
+ }else if(a.type==='signalHint'||a.type==='signalMove'){
+  if(g.phase!=='playing'||a.sector!==g.sector||a.step!==g.step||!Number.isInteger(a.dir)||a.dir<0||a.dir>3)throw Error('Harita değişti. Yeni konumdan devam edin.');
+  const path=signalPath(g.seed,g.sector),pos=path[g.step],dir=signalDirs[a.dir],x=pos%5+dir[2],y=Math.floor(pos/5)+dir[3],target=x>=0&&x<5&&y>=0&&y<5?y*5+x:-1;
+  if(a.type==='signalHint'){
+   if(signalRole(g,member)!=='navigator')throw Error('Sinyali rehber gönderir.');
+   if(g.hint!==null)throw Error('Bu adımın sinyali zaten gönderildi.');
+   g.hint=a.dir;message='Sinyal gönderildi.';
+  }else{
+   if(signalRole(g,member)!=='pilot')throw Error('Aracı kaptan hareket ettirir.');
+   if(target!==path[g.step+1]){g.hearts--;g.mistakes++;message='Fırtınaya girdiniz. Bir enerji kaybettiniz.';if(g.hearts===0){g.phase='lost';g.finished=now}}
+   else{g.step++;message='Güvenli geçiş.';if(g.step===path.length-1){
+     if(g.sector===2){g.phase='won';g.completed++;g.finished=now;const score=Math.max(0,300-g.mistakes*50);g.best=Math.max(g.best??0,score);message='Üç yıldız bulundu!'}
+     else{g.sector++;g.step=0;message='Yıldız bulundu. Roller değişti!'}
+   }}
+   g.hint=null;
+  }
+ }else throw Error('Geçersiz sinyal işlemi.');
+ return {state:g,message}
+}
+
 export function ritualTransition(input,a,member,now=Date.now()){
  if(!pair.includes(member))throw Error('Üyelik doğrulanamadı.');
  const s=JSON.parse(JSON.stringify(input));let d=s.daily,g=s.sync,message='';
+ if(a.type?.startsWith('signal')){const next=signalTransition(s.signal,a,member,now);s.signal=next.state;return {state:s,message:next.message}}
  if(d.date!==day(now)){if(pair.every(p=>Number.isInteger(d.answers[p])))s.history=[d,...s.history].slice(0,30);s.daily=d={date:day(now),index:questionIndex(now),answers:{}}}
  if(a.type==='answer'){if(a.date!==d.date||!Number.isInteger(a.choice)||a.choice<0||a.choice>3)throw Error('Günün sorusu değişti.');if(Number.isInteger(d.answers[member]))throw Error('Bugünkü yanıtın kaydedildi.');d.answers[member]=a.choice;message=Number.isInteger(d.answers[other(member)])?'İki yanıt da hazır.':'Yanıtın kaydedildi.'}
  else if(a.type==='ready'){
@@ -58,7 +98,7 @@ export function archiveTimeline(entries){
  return entries.filter(x=>['photos','memory','letter'].includes(x.kind)&&x.payload&&Number.isFinite(Date.parse(x.created_at))).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).map(x=>({...x,month:new Date(x.created_at).toISOString().slice(0,7)}));
 }
 export async function mountExperience(host,api,route='portal'){
- const {db,member,go,notify,context}=api;let row=null,dead=false,busy=false,poll,tickId,artStop=null,dailyDraft=null,photoUrl=null,photoCount=null,archiveRows=[],archiveReady=false,archiveError=false,archiveBusy=false,archiveFilter='all',archiveDraft='',studio=null,renderKey='',filter='all',pingId=0,clockOffset=0;
+ const {db,member,go,notify,context}=api;let row=null,dead=false,busy=false,poll,tickId,artStop=null,dailyDraft=null,photoUrl=null,photoCount=null,archiveRows=[],archiveReady=false,archiveError=false,archiveBusy=false,archiveFilter='all',archiveDraft='',archiveTitle='',archiveMood='',archiveSearch='',signalOpen=false,studio=null,renderKey='',filter='all',pingId=0,clockOffset=0;
  const el=(tag,t,p=host)=>{let e=document.createElement(tag);if(t!==null)e.textContent=t;p.append(e);return e};
  const icon=(k,p)=>{let s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.6');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');let path=document.createElementNS(s.namespaceURI,'path');path.setAttribute('d',paths[k]||paths.star);s.append(path);p.append(s)};
  const button=(t,fn,p=host,c='')=>{let b=el('button',t,p);b.type='button';b.className=c;b.onclick=async()=>{if(dead||b.disabled)return;try{await fn()}catch(e){message(e.message);notify(e.message)}};return b};
@@ -78,16 +118,53 @@ export async function mountExperience(host,api,route='portal'){
  else if(mine){el('p','Cevabın kaydedildi. '+other(member)+' yanıtladığında ikinizin cevabı burada görünecek.',panel).className='expMuted'}
  else if(full){let group=el('div','',panel);group.className='expOptions';q.slice(1).forEach((x,i)=>{let b=button(x,()=>{dailyDraft=i;for(let [j,child] of Array.from(group.children).entries())child.classList.toggle('selected',j===i);submit.disabled=false},group);b.classList.toggle('selected',dailyDraft===i)});let submit=button('Yanıtımı kaydet',()=>act({type:'answer',date:d.date,choice:dailyDraft}),panel,'expPrimary');submit.disabled=dailyDraft===null}
  else button('Cevapla',()=>go('ritual'),panel,'expPrimary');return panel}
+
+ function signalPanel(p){
+  const g=row.payload.signal||initialSignal(),role=signalRole(g,member),active=g.phase==='playing';
+  const block=el('section','',p);block.className='signalPanel';
+  const top=el('div','',block);top.className='signalTop';eyebrow('GECE SEFERİ / 01',top);button(signalOpen?'Kapat':'Oyuna gir',()=>{signalOpen=!signalOpen;render(true)},top,'expLight');
+  el('h2','Kayıp Yıldızlar',block);el('p','Biri yolu görür, diğeri gemiyi sürer. Üç yıldızı bulmadan eve dönmeyin.',block);
+  if(!signalOpen){if(active)el('small','Devam eden sefer · Bölge '+(g.sector+1)+'/3',block);return}
+  const metrics=el('div','',block);metrics.className='signalMetrics';for(const t of ['Bölge '+(g.sector+1)+'/3','Enerji '+g.hearts+'/3','Rekor '+(g.best===null?'—':g.best)])el('span',t,metrics);
+  if(g.phase==='waiting'){
+   el('p','İlk kaptan: '+pair[g.round%2]+'. Her yıldızdan sonra roller değişir.',block);
+   for(const n of pair)el('p',n+' · '+(g.ready[n]?'Hazır':'Bekleniyor'),block);
+   const ready=button(g.ready[member]?'Yol arkadaşın bekleniyor':'Sefer için hazırım',()=>act({type:'signalReady',round:g.round}),block,'expPrimary');ready.disabled=!!g.ready[member];return;
+  }
+  if(!active){
+   const outcome=el('div','',block);outcome.className='signalOutcome';el('strong',g.phase==='won'?'Üç yıldız da sizin!':'Fırtına gemiyi durdurdu',outcome);el('p',g.phase==='won'?'Ortak skor: '+(300-g.mistakes*50)+' · '+g.completed+' başarılı sefer':'Bir sonraki seferde farklı bir rotayı deneyin.',outcome);button('Yeni sefer',()=>act({type:'signalNext',round:g.round}),outcome,'expPrimary');return;
+  }
+  el('h3',role==='pilot'?'KAPTAN · Gemiyi sür':'REHBER · Güvenli yolu göster',block);
+  el('p',role==='pilot'?'Rehberinin tarifini dinle veya gönderdiği sinyali izle. Yanlış yön enerji götürür.':'Aydınlık rota yalnızca senin ekranında. Kaptana bir sonraki adımı tarif et veya sinyal gönder.',block);
+  const path=signalPath(g.seed,g.sector),grid=el('div','',block);grid.className='signalGrid';grid.setAttribute('role','img');grid.setAttribute('aria-label',role==='navigator'?'Güvenli rota, gemi ve hedef yıldız':'Gemi konumu ve bilinmeyen rota');
+  for(let i=0;i<25;i++){
+   const cell=el('span','',grid);cell.className='signalCell';
+   if(role==='navigator'&&path.includes(i)){cell.classList.add('safe');cell.textContent=i===path.at(-1)?'★':String(path.indexOf(i)+1)}
+   if(i===path[g.step]){cell.classList.add('ship');cell.textContent='✦'}
+  }
+  const signal=el('div',g.hint===null?'Henüz sinyal yok.':'Gelen sinyal: '+signalDirs[g.hint][0]+' '+signalDirs[g.hint][1],block);signal.className='signalRead';signal.setAttribute('aria-live','polite');
+  const arrows=el('div','',block);arrows.className='signalArrows';
+  signalDirs.forEach((d,dir)=>{const b=button(d[0]+' '+d[1],()=>act({type:role==='pilot'?'signalMove':'signalHint',round:g.round,sector:g.sector,step:g.step,dir}),arrows);b.disabled=role==='navigator'&&g.hint!==null});
+  el('small','Rota '+(g.step+1)+' / '+path.length+' · '+other(member)+' '+(role==='pilot'?'rehber':'kaptan'),block);
+ }
+
  function memoryTimeline(p){
   const section=el('section','',p);section.className='memoryJournal';
   const head=el('div','',section);head.className='memoryHead';eyebrow('BİZİM HİKÂYEMİZ',head);el('h2','Birlikte yaşadığımız günler',head);el('p','Fotoğraflar, notlar ve mektuplar aynı zaman çizelgesinde.',head);
-  const write=el('div','',section);write.className='memoryWrite';const input=el('textarea',null,write);input.placeholder='Bugünden saklamak istediğin küçük bir an…';input.setAttribute('aria-label','Yeni anı');input.maxLength=4000;input.value=archiveDraft;input.oninput=()=>archiveDraft=input.value;
-  const save=button('Anıyı sakla',async()=>{const text=archiveDraft.trim();if(!text||archiveBusy)return;archiveBusy=true;save.disabled=true;try{const r=await db.from('universe_items').insert({kind:'memory',payload:{text}});if(r.error)throw Error(r.error.message);archiveDraft='';await loadTimeline();notify('Anınız saklandı.')}catch(err){notify(err.message)}finally{archiveBusy=false;if(save.isConnected)save.disabled=false}},write,'expPrimary');save.disabled=archiveBusy;
+  const counts=el('div','',section);counts.className='journalCounts';for(const [k,label] of [['photos','Fotoğraf'],['memory','Anı'],['letter','Mektup']]){let group=el('div','',counts);el('strong',String(archiveRows.filter(x=>x.kind===k).length),group);el('small',label,group)}
+  const write=el('div','',section);write.className='memoryWrite';
+  const title=el('input',null,write);title.placeholder='Bu anın adı (isteğe bağlı)';title.setAttribute('aria-label','Anı başlığı');title.maxLength=100;title.value=archiveTitle;title.oninput=()=>archiveTitle=title.value;
+  const moods=el('div','',write);moods.className='journalMoods';for(const label of ['Mutluluk','Özlem','Huzur','Macera','Küçük şeyler']){const b=button(label,()=>{archiveMood=archiveMood===label?'':label;for(const child of moods.children){child.classList.toggle('active',child.textContent===archiveMood);child.setAttribute('aria-pressed',String(child.textContent===archiveMood))}},moods);b.classList.toggle('active',archiveMood===label);b.setAttribute('aria-pressed',String(archiveMood===label))}
+  const input=el('textarea',null,write);input.placeholder='Bugünden saklamak istediğin küçük bir an…';input.setAttribute('aria-label','Yeni anı');input.maxLength=4000;input.value=archiveDraft;input.oninput=()=>archiveDraft=input.value;
+  const save=button('Anıyı sakla',async()=>{const text=archiveDraft.trim();if(!text||archiveBusy)return;archiveBusy=true;save.disabled=true;try{const r=await db.from('universe_items').insert({kind:'memory',payload:{text,title:archiveTitle.trim(),mood:archiveMood,author:member}});if(r.error)throw Error(r.error.message);archiveDraft='';archiveTitle='';archiveMood='';await loadTimeline();notify('Anınız saklandı.')}catch(err){notify(err.message)}finally{archiveBusy=false;if(save.isConnected)save.disabled=false}},write,'expPrimary');save.disabled=archiveBusy;
   const controls=el('div','',section);controls.className='expFilter';for(const [k,label] of [['all','Tümü'],['photos','Fotoğraflar'],['memory','Anılar'],['letter','Mektuplar']]){let b=button(label,()=>{archiveFilter=k;render(true)},controls);b.classList.toggle('active',k===archiveFilter)}
+  const search=el('input',null,section);search.className='journalSearch';search.placeholder='Anılarınızda ara…';search.setAttribute('aria-label','Anılarda ara');search.value=archiveSearch;const searchResult=el('small','',section);searchResult.className='journalSearchResult';
   if(archiveError){el('p','Bazı anılar yüklenemedi. Mevcut kayıtlarınız değişmedi.',section);button('Tekrar yükle',loadTimeline,section);return}
   if(!archiveReady){el('p','Anılar açılıyor…',section);return}
   let records=archiveRows.filter(r=>archiveFilter==='all'||r.kind===archiveFilter);if(!records.length){const empty=el('div','',section);empty.className='memoryEmpty';el('strong','Bu sayfa henüz boş.',empty);el('p','Bugünden bir anı bırakın veya birlikte çekildiğiniz bir fotoğraf ekleyin.',empty);return}
-  let last='';for(const item of records){if(item.month!==last){last=item.month;const date=new Date(last+'-01T12:00:00Z');const label=el('h3',date.toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'UTC'}),section);label.className='memoryMonth'}const card=el('article','',section);card.className='memoryCard';const meta=el('div','',card);meta.className='memoryMeta';el('span',item.kind==='photos'?'FOTOĞRAF':item.kind==='letter'?'MEKTUP':'ANI',meta);el('time',new Date(item.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long'}),meta);if(item.imageUrl){let im=el('img',null,card);im.src=item.imageUrl;im.alt='Ortak anı fotoğrafı';im.loading='lazy'}if(item.payload.text)el('p',String(item.payload.text),card);button(item.kind==='photos'?'Albümü aç':item.kind==='letter'?'Mektupları aç':'Anı defterini aç',()=>go(item.kind),card,'expText')}
+  let last='';for(const item of records){if(item.month!==last){last=item.month;const date=new Date(last+'-01T12:00:00Z');const label=el('h3',date.toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'UTC'}),section);label.className='memoryMonth'}const card=el('article','',section);card.className='memoryCard';const meta=el('div','',card);meta.className='memoryMeta';el('span',item.kind==='photos'?'FOTOĞRAF':item.kind==='letter'?'MEKTUP':'ANI',meta);el('time',new Date(item.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long'}),meta);if(item.payload.title)el('h3',String(item.payload.title),card);if(item.payload.author||item.payload.mood){const detail=el('small',[item.payload.author,item.payload.mood].filter(Boolean).join(' · '),card);detail.className='journalDetail'}card.dataset.search=[item.payload.title,item.payload.text,item.payload.author,item.payload.mood,item.created_at].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');if(item.imageUrl){let im=el('img',null,card);im.src=item.imageUrl;im.alt='Ortak anı fotoğrafı';im.loading='lazy'}if(item.payload.text)el('p',String(item.payload.text),card);button(item.kind==='photos'?'Albümü aç':item.kind==='letter'?'Mektupları aç':'Anı defterini aç',()=>go(item.kind),card,'expText')}
+  function filterJournal(){const q=archiveSearch.trim().toLocaleLowerCase('tr-TR');let count=0;for(const card of section.querySelectorAll('.memoryCard')){card.hidden=!!q&&!card.dataset.search.includes(q);if(!card.hidden)count++}for(const month of section.querySelectorAll('.memoryMonth')){let sibling=month.nextElementSibling,visible=false;while(sibling?.classList.contains('memoryCard')){if(!sibling.hidden)visible=true;sibling=sibling.nextElementSibling}month.hidden=!visible}searchResult.textContent=q?count+' eşleşen kayıt':''}
+  search.oninput=()=>{archiveSearch=search.value;filterJournal()};filterJournal();
  }
  async function loadTimeline(){
   if(route!=='archive'||dead)return;
@@ -112,7 +189,7 @@ export async function mountExperience(host,api,route='portal'){
  if(g.phase==='result'){let r=el('div','',body);r.className='expResult';el('strong',g.last.delta+' ms',r);el('span','İki dokunuş arasındaki fark',r);el('p','Uyum puanı: '+g.last.score+'/100',r);button('Bir tur daha',()=>act({type:'next',round:g.round}),body,'expPrimary')}
  let summary=el('div','',body);summary.className='expSubstats';el('span','Tur '+(g.round+1),summary);el('span','En iyi: '+(g.best===null?'—':g.best+' ms'),summary);el('span',g.total+' tamamlanan tur',summary);el('p','Cihaz saati ve bağlantı gecikmesi sonucu etkileyebilir.',body).className='expMuted';updateClock();
  }else if(route==='ritual'){heading('02 / GÜNLÜK','Bugünün sorusu','İkiniz de cevaplayınca ortak yanıtlar açılır.');dailyPanel(body,true);let history=row.payload.history||[];if(history.length){let h=el('div','',body);h.className='expHistory';el('h2','Önceki günler',h);for(let d of history){let q=prompts[d.index];let details=el('details','',h);el('summary',d.date+' · '+q[0],details);for(let n of pair)el('p',n+': '+q[d.answers[n]+1],details)}}}
- else if(route==='playroom'){heading('03 / OYUNLAR','Oyun odası','Birlikte oynamak için tasarlanmış deneyimler.');let tabs=el('div','',body);tabs.className='expFilter';for(let [key,name] of [['all','Öne çıkanlar'],['coop','İş birliği'],['duel','Düello'],['classic','Tüm oyunlar']]){let b=button(name,()=>{filter=key;render(true)},tabs);b.classList.toggle('active',filter===key)}let featured=el('div','',body);featured.className='expFeatured';let mark=el('span','',featured);mark.className='expFeatureIcon';icon('orbit',mark);let c=el('div','',featured);eyebrow('CANLI DENEYİM',c);el('h2','İki şef, tek mutfak',c);el('p','75 saniye. Farklı roller. Tek ortak tarif.',c);button('Başlat',()=>go('kitchenDuet'),featured,'expPrimary');let list=el('div','',body);list.className='expList';for(let item of (filter==='all'?featuredGames.filter(k=>k!=='kitchenDuet').map(k=>adventures.find(a=>a[0]===k)):adventures.slice(1).filter(a=>filter==='classic'||(filter==='duel'?a[4]==='DÜELLO':a[4]!=='DÜELLO'))))lineLink(item,list)}
+ else if(route==='playroom'){heading('03 / OYUNLAR','Oyun odası','Birlikte oynamak için tasarlanmış deneyimler.');signalPanel(body);let tabs=el('div','',body);tabs.className='expFilter';for(let [key,name] of [['all','Öne çıkanlar'],['coop','İş birliği'],['duel','Düello'],['classic','Tüm oyunlar']]){let b=button(name,()=>{filter=key;render(true)},tabs);b.classList.toggle('active',filter===key)}let featured=el('div','',body);featured.className='expFeatured';let mark=el('span','',featured);mark.className='expFeatureIcon';icon('orbit',mark);let c=el('div','',featured);eyebrow('CANLI DENEYİM',c);el('h2','İki şef, tek mutfak',c);el('p','75 saniye. Farklı roller. Tek ortak tarif.',c);button('Başlat',()=>go('kitchenDuet'),featured,'expPrimary');let list=el('div','',body);list.className='expList';for(let item of (filter==='all'?featuredGames.filter(k=>k!=='kitchenDuet').map(k=>adventures.find(a=>a[0]===k)):adventures.slice(1).filter(a=>filter==='classic'||(filter==='duel'?a[4]==='DÜELLO':a[4]!=='DÜELLO'))))lineLink(item,list)}
  else if(route==='private'){heading('04 / BİRLİKTE','Sizin alanınız','Bir günün içindeki küçük şeyler.');pairStatus(body);let list=el('div','',body);list.className='expList';for(let item of privateAreas)lineLink(item,list);dailyPanel(body)}
  else if(route==='archive'){heading('05 / ARŞİV','Anılarınız','Zamanla büyüyen, size ait bir arşiv.');photoPanel(body);memoryTimeline(body);let list=el('div','',body);list.className='expList';for(let item of [['memorygarden','star','Anı Bahçesi','Birbirinizin anılarını sulayın.'],['memory','story','Anı Defteri','Günlerinizin küçük notları.'],['letter','letter','Mektuplar','Birbirinize bıraktığınız sözler.'],['factory','story','Ortak Hikâyeler','Sırayla yazılan hikâyeler.'],['vault','lock','Zaman Kapsülü','Gelecekte açılacak notlar.']])lineLink(item,list)}
  updatePresence()
