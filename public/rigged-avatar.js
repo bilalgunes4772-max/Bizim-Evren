@@ -1,4 +1,4 @@
-import {actionMotion,bedMotion} from './life-choreography.js?v=1';
+import {actionMotion,bedMotion} from './life-choreography.js?v=2';
 
 export const LIMIT=25*1024*1024;
 const base='https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js';
