@@ -17,3 +17,6 @@ test('follow camera fits portrait and landscape and zoom stays bounded',()=>{
  assert.ok(walkCameraFrame(2,2).distance<normal.distance);
  for(const a of [.1,.45,2,4])for(const z of [.1,1,4]){const c=walkCameraFrame(a,z);assert.ok(c.distance>=3.4&&c.distance<=9);assert.ok(c.height>=1.8&&c.height<=4.2)}
 });
+
+import {closeCameraFrame,qualityStep} from '../public/house-motion.js';
+test('close camera and adaptive render scale stay in bounds',()=>{assert.ok(closeCameraFrame(2,1).distance<walkCameraFrame(2,1).distance);assert.ok(closeCameraFrame(.4,1).distance<=5);assert.equal(qualityStep(.75,45,1.5),.75);assert.equal(qualityStep(1.5,16,1.5),1.5);assert.ok(qualityStep(1.5,42,1.5)<1.5)});
