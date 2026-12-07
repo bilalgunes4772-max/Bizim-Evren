@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   generate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
           node-version: '22'
       - name: Prepare local generator and headless Chromium
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1
+          npm install --no-save --package-lock=false playwright@1.57.0
           npx playwright install --with-deps chromium
           mkdir -p /tmp/evren-character-site
           cp -R generator-source/web/. /tmp/evren-character-site/
@@ -44,7 +44,7 @@ jobs:
           if-no-files-found: error
   commit-assets:
     needs: generate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
