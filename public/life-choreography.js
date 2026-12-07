@@ -4,7 +4,7 @@ export const ease=v=>{v=clamp01(v);return v*v*(3-2*v)};
 export const mix=(a,b,t)=>a+(b-a)*t;
 export function bedMotion(progress){
  const t=clamp01(progress),seat=ease(t/.42),recline=ease((t-.32)/.68);
- return {sit:seat*(1-recline),recline,lift:mix(.43*seat,.85,recline),offset:mix(-.24*seat,-.66,recline)};
+ return {sit:seat*(1-recline),recline,lift:mix(.43*seat,.85,recline),offset:mix(-.24*seat,-.66,recline)||0};
 }
 export function actionMotion(key,time){
  const t=Math.max(0,Number(time)||0),idle={left:[-.21,1.02,.10],right:[.21,1.02,.10],lean:0,look:0,tool:'',phase:'idle'};
