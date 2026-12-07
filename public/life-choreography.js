@@ -8,7 +8,7 @@ export function bedMotion(progress){
 }
 export function actionMotion(key,time){
  const t=Math.max(0,Number(time)||0),idle={left:[-.21,1.02,.10],right:[.21,1.02,.10],lean:0,look:0,tool:'',phase:'idle'};
- if(key==='cook'){const a=t*2.7;return {left:[-.20,1.03,.40],right:[.13+.10*Math.cos(a),1.05+.025*Math.sin(a*2),.48+.10*Math.sin(a)],lean:.11,look:.19,tool:'spoon',phase:'stir'};}
+ if(key==='cook'){const a=t*2.7;return {left:[-.15,1.04,.40],right:[.13+.07*Math.cos(a),1.12+.015*Math.sin(a*2),.54+.07*Math.sin(a)],lean:.11,look:.19,tool:'spoon',phase:'stir'};}
  if(key==='coffee')return {left:[-.14,1.02,.32],right:[.15,1.12+.045*Math.sin(t*2),.36],lean:.09,look:.16,tool:'cup',phase:'pour'};
  if(key==='serve')return {left:[-.20,1.08,.38],right:[.20,1.08,.38],lean:.05,look:.08,tool:'tray',phase:'carry'};
  if(key==='eat'){
@@ -20,7 +20,7 @@ export function actionMotion(key,time){
 }
 export function actionTarget(name,action){
  const second=name==='Elif';
- if(action==='cook')return {x:second?-3.55:-5.44,z:-3.98,rot:Math.PI};
+ if(action==='cook')return {x:second?-3.49:-5.31,z:-4.12,rot:Math.PI};
  if(action==='coffee')return {x:second?-2.5:-3.6,z:-3.98,rot:Math.PI};
  if(action==='table'||action==='eat')return {x:second?3.95:2.65,z:3.81,rot:Math.PI};
  if(action==='lie'||action==='sleep')return {x:second?2.59:1.51,z:-1.10,rot:0};

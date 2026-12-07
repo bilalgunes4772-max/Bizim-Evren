@@ -1,0 +1,95 @@
+{
+  "source": "MakeHuman / CharacterCreator CC0 output",
+  "models": [
+    {
+      "name": "bilal-white.glb",
+      "bytes": 3953516,
+      "vertices": 22630,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "bilal-black.glb",
+      "bytes": 4085064,
+      "vertices": 23167,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "bilal-denim.glb",
+      "bytes": 4085644,
+      "vertices": 23167,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "bilal-home.glb",
+      "bytes": 3981688,
+      "vertices": 22582,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "bilal-formal.glb",
+      "bytes": 4106524,
+      "vertices": 23391,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "elif-blue.glb",
+      "bytes": 3988788,
+      "vertices": 25837,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "elif-red.glb",
+      "bytes": 3973420,
+      "vertices": 25837,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "elif-black.glb",
+      "bytes": 3973424,
+      "vertices": 25837,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "elif-home.glb",
+      "bytes": 4030988,
+      "vertices": 24945,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "name": "elif-casual.glb",
+      "bytes": 3993052,
+      "vertices": 24980,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    }
+  ]
+}
