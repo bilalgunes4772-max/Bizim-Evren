@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, activities, puzzle, walking, house]
+        suite: [core, activities, puzzle, walking, house, kitchen]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +38,7 @@ jobs:
             puzzle) node tests/residence-puzzle-browser.mjs ;;
             walking) node tests/house-walk-browser.mjs ;;
             house) node tests/house-browser.mjs ;;
+            kitchen) node tests/kitchen-browser.mjs ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()

@@ -19,10 +19,10 @@ export const matches={
 };
 function norm(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/mixamorig|armature|bip001|bip01/g,'')}
 function findBone(bones,words){for(let q of words){let b=bones.find(b=>norm(b.name)===q||norm(b.name).endsWith(q));if(b)return b}return null}
-const aliases={hips:['hips','pelvis'],spine:['spine1','spine','chest'],head:['head'],leftArm:['leftarm','leftupperarm','upperarml','lupperarm'],rightArm:['rightarm','rightupperarm','upperarmr','rupperarm'],leftForeArm:['leftforearm','leftlowerarm','lowerarml','lforearm'],rightForeArm:['rightforearm','rightlowerarm','lowerarmr','rforearm'],leftLeg:['leftupleg','leftthigh','thighl','lthigh'],rightLeg:['rightupleg','rightthigh','thighr','rthigh'],leftKnee:['leftleg','leftshin','calfl','leftlowerleg'],rightKnee:['rightleg','rightshin','calfr','rightlowerleg']};
+const aliases={hips:['hips','pelvis'],spine:['spine1','spine','chest'],head:['head'],leftArm:['leftarm','leftupperarm','upperarml','lupperarm'],rightArm:['rightarm','rightupperarm','upperarmr','rupperarm'],leftForeArm:['leftforearm','leftlowerarm','lowerarml','lforearm'],rightForeArm:['rightforearm','rightlowerarm','lowerarmr','rforearm'],leftLeg:['leftupleg','leftthigh','upperlegl','thighl','lthigh'],rightLeg:['rightupleg','rightthigh','upperlegr','thighr','rthigh'],leftKnee:['leftleg','leftshin','lowerlegl','calfl','leftlowerleg'],rightKnee:['rightleg','rightshin','lowerlegr','calfr','rightlowerleg']};
 function disposeAsset(obj){const geo=new Set(),mat=new Set(),tex=new Set();obj.traverse(o=>{if(o.geometry)geo.add(o.geometry);for(let m of [].concat(o.material||[])){mat.add(m);for(let v of Object.values(m))if(v?.isTexture)tex.add(v)}});geo.forEach(x=>x.dispose());mat.forEach(x=>x.dispose());tex.forEach(x=>x.dispose())}
 let loaderPromise;
-export async function createRiggedActor(T,buffer,height=1.85){
+export async function createRiggedActor(T,buffer,height=1.85,preset=null){
  const metadata=inspectGlb(buffer);
  if(!loaderPromise)loaderPromise=import(base).catch(e=>{loaderPromise=null;throw e});
  let {GLTFLoader}=await loaderPromise,loader=new GLTFLoader(),gltf=await loader.parseAsync(buffer,'');
@@ -35,10 +35,12 @@ export async function createRiggedActor(T,buffer,height=1.85){
  const rig=Object.fromEntries(Object.entries(aliases).map(([key,words])=>[key,findBone(bones,words)]));
  const rest=new Map(bones.map(b=>[b,b.quaternion.clone()])),mixer=new T.AnimationMixer(model);
  const clips=gltf.animations.map(c=>{let tracks=c.tracks.filter(t=>!(/(^|[./:])(position|translation)$/.test(t.name)&&/hips|pelvis|root|armature/i.test(t.name)));return new T.AnimationClip(c.name,c.duration,tracks)});
+ const outfitMaterials={top:new Set(),bottom:new Set()};if(preset)model.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material||[])){if((preset==='Bilal'&&m.name==='LightBrown')||(preset==='Elif'&&m.name==='White'))outfitMaterials.top.add(m);if((preset==='Bilal'&&m.name==='LightBlue')||(preset==='Elif'&&m.name==='Orange'))outfitMaterials.bottom.add(m)}});
+ function setOutfit(key){if(!preset)return;const colors={white:[0xf3eee5,0x333b45],black:[0x29282d,0x27272c],denim:[0x67859c,0x343c46],home:[0xbeb0a1,0xa49a92],formal:[0x38434e,0x272b30],blue:[0x85a8cc,0x313f54],red:[0xc64148,0x35313c],casual:[0xe4d9cb,0x5e6c81]}[key];if(colors){for(const m of outfitMaterials.top)m.color?.set(colors[0]);for(const m of outfitMaterials.bottom)m.color?.set(colors[1])}}
  let active=null,activeKey='',time=0,disposed=false,angle=0,vertical=0,shift=0;const deltaQ=new T.Quaternion(),sideQ=new T.Quaternion(),axis=new T.Vector3(1,0,0),sideAxis=new T.Vector3(0,0,1);
  function local(b,x,dt,z=0){if(!b)return;deltaQ.setFromAxisAngle(axis,x);sideQ.setFromAxisAngle(sideAxis,z);let dest=rest.get(b).clone().multiply(deltaQ).multiply(sideQ);b.quaternion.slerp(dest,1-Math.exp(-9*dt))}
  function frame(action,dt,walking,pose){
- if(disposed)return;time+=dt;let key=walking?'walk':action,clip=clips.find(c=>matches[key]?.test(c.name));
+ if(disposed)return;time+=dt;let key=walking?'walk':action,clip=clips.find(c=>matches[key]?.test(c.name));if(preset&&!clip&&['cook','coffee','serve','dress'].includes(key))clip=clips.find(c=>/\|Interact$/i.test(c.name));
  if(activeKey!==key){activeKey=key;if(active){active.fadeOut(.20);active=null}if(clip){active=mixer.clipAction(clip);active.reset().fadeIn(.22).play()}}
  if(active&&key==='walk')active.setEffectiveTimeScale(Math.max(.55,Math.min(1.6,(pose.speed||0)/1.75)));mixer.update(dt);
  // Use authored clips when available; otherwise animate recognized humanoid joints.
@@ -57,5 +59,5 @@ export async function createRiggedActor(T,buffer,height=1.85){
  if(clip&&['lie','sleep'].includes(key)){container.rotation.x=0;container.position.y=.75;container.position.z=0}
  }
  function dispose(){if(disposed)return;disposed=true;mixer.stopAllAction();mixer.uncacheRoot(model);container.removeFromParent();disposeAsset(model)}
- return {object:container,metadata,frame,dispose}
+ return {object:container,metadata,frame,dispose,setOutfit}
 }

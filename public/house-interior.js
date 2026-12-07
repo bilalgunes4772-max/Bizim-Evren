@@ -39,3 +39,17 @@ export function makeLivingShell(T,{group,box,mesh,material,house,wallMat,trim,cr
  update({x:0,z:0},{x:0,z:0},false);
  return {update};
 }
+
+export const roomShells={
+ kitchen:[['west',-7,-2.75,.15,5.5,.96],['north',-3.5,-5.5,7,.15,.96],['south',-5.25,0,3.5,.13,.47],['east',0,-4.5,.14,1.85,.47]],
+ dining:[['south',3.5,5.5,6.95,.12,.12],['east',7,2.75,.12,5.5,.45],['north',2.9,0,5.8,.13,.47],['west',0,3.8,.14,3.3,.47]],
+ bedroom:[['north',2.05,-5.5,4.1,.15,.96],['west',0,-4.5,.14,1.85,.47],['east',4.1,-4.3,.14,2.3,.47],['south',2.05,0,4.1,.13,.47]],
+ wardrobe:[['north',5.55,-5.5,2.9,.15,.96],['east',7,-2.75,.12,5.5,.45],['west',4.1,-4.3,.14,2.3,.47],['south',4.95,0,1.7,.13,.47]]
+};
+export function makeRoomShells({group,box,house,wallMat,cream}){
+ const groups={};for(const [room,walls] of Object.entries(roomShells)){
+  groups[room]=walls.map(([side,x,z,w,d,base])=>{let g=group(0,0,0,house),h=2.7-base;let wall=box(w,h,d,wallMat,x,base+h/2,z,g);wall.castShadow=false;let cornice=box(w+.03,.055,d+.03,cream,x,2.68,z,g);cornice.castShadow=false;g.visible=false;return {side,x,z,g}})
+ }
+ function update(cam,p,room,playing){for(const [k,list] of Object.entries(groups))for(const w of list){let inside=playing&&room===k;w.g.visible=inside&&(w.side==='west'?cam.x>w.x+.28:w.side==='east'?cam.x<w.x-.28:w.side==='north'?cam.z>w.z+.28:cam.z<w.z-.28)}}
+ return {update};
+}
